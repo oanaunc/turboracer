@@ -1,0 +1,29 @@
+import * as THREE from 'three/webgpu'
+// Collects quads per material, then emits one mesh per material and region so culling still works.
+export class Builder {
+  constructor(mats) { this.mats = mats; this.b = new Map(); this.region = 0 }
+  bucket(m) { const k = m + '|' + this.region; let o = this.b.get(k); if (!o) this.b.set(k, o = { m, p: [], n: [], u: [], c: [], i: [] }); return o }
+  // Corners run counter-clockwise seen from the front; uv given as [u0, v0, u1, v1].
+  quad(m, a, b, c, d, uv = [0, 0, 1, 1], tone = 1) { const o = this.bucket(m), k = o.p.length / 3, e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1; o.p.push(...a, ...b, ...c, ...d); const c4 = Array.isArray(tone) ? tone : [tone, tone, tone]; for (let q = 0; q < 4; q++) { o.n.push(n[0] / l, n[1] / l, n[2] / l); o.c.push(...c4) } o.u.push(uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]); o.i.push(k, k + 1, k + 2, k, k + 2, k + 3) }
+  // Box in a local frame. F = { o:[x,y,z], x:[..], z:[..] }; spans [x0,x1] [y0,y1] [z0,z1]; uv scale in metres.
+  box(m, F, x0, x1, y0, y1, z0, z1, { s = .25, tone = 1, top = m, skip = '', off = 0 } = {}) {
+    const P = (x, y, z) => [F.o[0] + F.x[0] * x + F.z[0] * z, F.o[1] + y, F.o[2] + F.x[1] * x + F.z[1] * z], w = x1 - x0, h = y1 - y0, d = z1 - z0, sy = Array.isArray(s) ? s[1] : s, sx = Array.isArray(s) ? s[0] : s, v0 = off, v1 = off + h * sy
+    if (!skip.includes('f')) this.quad(m, P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), [0, v0, w * sx, v1], tone)
+    if (!skip.includes('b')) this.quad(m, P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), [0, v0, w * sx, v1], tone)
+    if (!skip.includes('l')) this.quad(m, P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), [0, v0, d * sx, v1], tone)
+    if (!skip.includes('r')) this.quad(m, P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), [0, v0, d * sx, v1], tone)
+    if (!skip.includes('t')) this.quad(top, P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), [0, 0, w * .25, d * .25], tone)
+    if (!skip.includes('u')) this.quad(m, P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), [0, 0, w * sx, d * sy], tone)
+  }
+  // Local-frame quad, for sloped or odd faces.
+  face(m, F, a, b, c, d, uv, tone) { const P = ([x, y, z]) => [F.o[0] + F.x[0] * x + F.z[0] * z, F.o[1] + y, F.o[2] + F.x[1] * x + F.z[1] * z]; this.quad(m, P(a), P(b), P(c), P(d), uv, tone) }
+  tube(m, F, x, z, r0, r1, y0, y1, { n = 16, s = .3, tone = 1, cap = true } = {}) { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, q = (t, r, y) => [x + Math.sin(t) * r, y, z + Math.cos(t) * r]; this.face(m, F, q(a, r0, y0), q(b, r0, y0), q(b, r1, y1), q(a, r1, y1), [a * r0 * s, y0 * s, b * r0 * s, y1 * s], tone); if (cap && r1 > .02) this.face(m, F, q(a, r1, y1), q(b, r1, y1), [x, y1, z], [x, y1, z], [0, 0, .1, .1], tone) } }
+  emit(parent, { cast = true } = {}) { for (const o of this.b.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2)); g.setAttribute('tone', new THREE.Float32BufferAttribute(o.c, 3)); g.setIndex(o.i); const m = new THREE.Mesh(g, this.mats[o.m]); m.castShadow = cast && !/sign|glass|shop|room|bulb/.test(o.m); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = o.m; parent.add(m) } this.b.clear() }
+}
+// Frame whose +z faces the road from the given side.
+export function facing(t, s, lat, y) { const p = t.point(s, lat), k = lat > 0 ? -1 : 1, z = [p.rx * k, p.rz * k]; return { o: [p.px, y ?? p.py, p.pz], z, x: [z[1], -z[0]], p } }
+export function instances(parent, src, list, { cast = true, far } = {}) {
+  // list of [x, y, z, yaw, scale]; one instanced mesh per primitive and region.
+  if (!list.length) return; src.updateMatrixWorld(true); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), regions = new Map(); for (const e of list) { const k = Math.floor(e[0] / 260) + ',' + Math.floor(e[2] / 260); (regions.get(k) || regions.set(k, []).get(k)).push(e) }
+  src.traverse(o => { if (!o.isMesh) return; for (const L of regions.values()) { const m = new THREE.InstancedMesh(o.geometry, o.material, L.length); L.forEach((e, i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(e[0], e[1], e[2]), Q.setFromAxisAngle(Y, e[3]), new THREE.Vector3(e[4], e[4], e[4])).multiply(o.matrixWorld))); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); parent.add(m) } })
+}

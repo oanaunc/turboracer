@@ -3,7 +3,8 @@ import { texture, positionLocal, normalView, vec2, vec3, vec4, float, uniform, m
 import { model } from '../gfx/assets.js'
 import { noiseTexture } from '../gfx/noise.js'
 // Swap a body by changing one entry here; every file uses the same nodes and material names.
-export const BODIES = { MuscleGT: 'muscle', SportsCoupe: 'coupe', ConceptGT: 'gt', Roadster: 'coupe', Hyper: 'gt', RivalPickup: 'pickup', LuxurySedan: 'sedan' }
+export const BODIES = { MuscleGT: 'muscle', SportsCoupe: 'coupe', ConceptGT: 'gt', Roadster: 'coupe', Hyper: 'gt', RivalPickup: 'pickup', LuxurySedan: 'sedan', Type4: 'type4', Trial: 'trial' }
+const PLACE = { type4: 'cars' }
 const P = o => new THREE.MeshPhysicalNodeMaterial(o)
 const shared = {}
 function common() {
@@ -23,10 +24,10 @@ function lamp() { const m = P({ color: 0xbfc4cc, roughness: .1, clearcoat: 1 }),
 export const reflective = new Set()
 export function setReflections(tex) { for (const m of reflective) if (m.envMap !== tex) { const first = !m.envMap; m.envMap = tex; if (first) m.needsUpdate = true } }
 export async function createCar(def, { lod = false, color, finish } = {}) {
-  const body = BODIES[def.design] || 'sedan', src = await model(`licensed/${body}${lod ? '-lod' : ''}.glb`), root = src.scene.clone(true), group = new THREE.Group(), S = common(), own = { paint: paint(color || def.color, finish || def.finish), tail: P({ color: 0x4a0204, roughness: .1, clearcoat: 1, emissive: 0xff0a06, emissiveIntensity: .35 }), head: lamp() }, wheels = {}
-  root.traverse(o => { if (o.isMesh) { const n = o.material.name.replace(/\.\d+$/, ''); o.material = own[n] || S[n] || S.trim; if (n === 'head') { own.head.userData.sz.value = o.scale.z; own.head.userData.tz.value = o.position.z } reflective.add(o.material); o.castShadow = !['lens', 'glass'].includes(n); o.receiveShadow = true; if (n === 'glass') o.renderOrder = 2; if (n === 'lens') o.renderOrder = 3 } if (/^wheel[FR][LR]/.test(o.name)) wheels[o.name.slice(5, 7)] = o })
+  const body = BODIES[def.design] || 'sedan', src = await model(`${PLACE[body] || 'licensed'}/${body}${lod ? '-lod' : ''}.glb`), root = src.scene.clone(true), group = new THREE.Group(), S = common(), own = { paint: paint(color || def.color, finish || def.finish), tail: P({ color: 0x4a0204, roughness: .1, clearcoat: 1, emissive: 0xff0a06, emissiveIntensity: .35 }), head: lamp() }, wheels = {}; own.panel = def.design === 'Hyper' ? own.paint : P({ color: 0x0b0c0e, roughness: .22, metalness: .3, clearcoat: 1, clearcoatRoughness: .04 })
+  const ready = body === 'trial'; root.traverse(o => { if (ready && o.isMesh) { reflective.add(o.material); o.castShadow = o.receiveShadow = true; if (o.material.emissiveIntensity > 1) own.glow = o.material } else if (o.isMesh) { const n = o.material.name.replace(/\.\d+$/, ''); o.material = own[n] || S[n] || S.trim; if (n === 'head') { own.head.userData.sz.value = o.scale.z; own.head.userData.tz.value = o.position.z } reflective.add(o.material); o.castShadow = !['lens', 'glass'].includes(n); o.receiveShadow = true; if (n === 'glass') o.renderOrder = 2; if (n === 'lens') o.renderOrder = 3 } const w = /^wheel_?([FR][LR])/i.exec(o.name); if (w && !wheels[w[1]]) wheels[w[1]] = o })
   // Each wheel sits in a steering pivot so spin and steer never mix.
-  const hubs = {}; for (const k in wheels) { const w = wheels[k], h = new THREE.Group(); h.position.copy(w.position); w.parent.add(h); w.position.set(0, 0, 0); h.add(w); hubs[k] = { pivot: h, wheel: w, y: h.position.y, radius: h.position.y } }
+  const hubs = {}; for (const k in wheels) { const w = wheels[k], h = new THREE.Group(); h.position.copy(w.position); w.parent.add(h); const spin = new THREE.Group(); w.position.set(0, 0, 0); h.add(spin); spin.add(w); for (const part of ['Brake_', 'Caliper_']) { const b = root.getObjectByName(part + k); if (b) { b.position.set(b.position.x - h.position.x, 0, 0); h.add(b) } } hubs[k] = { pivot: h, wheel: spin, y: h.position.y, radius: h.position.y } }
   const shell = new THREE.Group(); shell.add(root); group.add(shell); const names = Object.keys(hubs); for (const k of names) { const h = hubs[k].pivot; h.parent.updateMatrixWorld(true); group.attach(h) }
-  const box = new THREE.Box3().setFromObject(root); return { group, shell, hubs, own, def, box, body, set brake(v) { own.tail.emissiveIntensity = v ? 5 : .35 }, set lights(v) { own.head.userData.level.value = v ? 9 : 1.2; if (v && own.tail.emissiveIntensity < 1) own.tail.emissiveIntensity = 1.4 } }
+  const box = new THREE.Box3().setFromObject(root); return { group, shell, hubs, own, def, box, body, set brake(v) { if (own.glow) own.glow.emissiveIntensity = v ? 6 : 2; own.tail.emissiveIntensity = v ? 5 : .35 }, set lights(v) { own.head.userData.level.value = v ? 9 : 1.2; if (v && own.tail.emissiveIntensity < 1) own.tail.emissiveIntensity = 1.4 } }
 }

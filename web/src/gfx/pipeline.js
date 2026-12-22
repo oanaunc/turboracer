@@ -1,28 +1,45 @@
 import * as THREE from 'three/webgpu'
-import { pass, mrt, output, normalView, velocity, uniform, vec2, vec3, vec4, float, Fn, Loop, int, screenUV, texture, mix, smoothstep, dot, exp, max, min, pow, saturate, length, getViewPosition, cameraProjectionMatrixInverse, renderOutput, interleavedGradientNoise, screenCoordinate, time, select, packNormalToRGB, unpackRGBToNormal, sample, fract, luminance, uv, cameraWorldMatrix, rtt } from 'three/tsl'
+import { pass, mrt, output, normalView, velocity, uniform, vec2, vec3, vec4, float, Fn, Loop, int, screenUV, texture, mix, smoothstep, dot, exp, max, min, pow, saturate, length, getViewPosition, cameraProjectionMatrixInverse, renderOutput, interleavedGradientNoise, screenCoordinate, time, select, packNormalToRGB, unpackRGBToNormal, sample, fract, luminance, uv, cameraWorldMatrix, rtt, If, Break, normalize, reflect, cos } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { taau } from 'three/addons/tsl/display/TAAUNode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js'
+import { noiseTexture } from './noise.js'
 import { tier } from './tier.js'
 export function shadows(sky, camera, renderer) {
   const l = sky.light, s = l.shadow; l.position.copy(sky.sunDir).multiplyScalar(400); s.mapSize.set(tier.shadow, tier.shadow); s.camera.near = 1; s.camera.far = 1400; s.bias = -.00012; s.normalBias = .045; s.radius = 1.6; s.intensity = 1
   const csm = new CSMShadowNode(l, { cascades: tier.cascades, maxFar: tier.shadowFar, mode: 'custom', lightMargin: 320, customSplitsCallback: (n, near, far, out) => { const f = n === 2 ? [.18] : n === 3 ? [.07, .3] : [.045, .14, .42]; f.forEach(v => out.push(v)); out.push(1) } }); csm.fade = true; csm._init({ camera, renderer }); s.shadowNode = csm; return csm
 }
 // Scene -> ambient occlusion -> aerial haze -> temporal upscaling -> motion blur -> lens and film.
-export function createPipeline(renderer, scene, camera) {
+export function createPipeline(renderer, scene, camera, cond = {}) {
   const p = new THREE.RenderPipeline(renderer); p.outputColorTransform = false
-  const u = { fog: uniform(new THREE.Vector3(.6, .7, .85)), glow: uniform(new THREE.Vector3(1, .9, .7)), sun: uniform(new THREE.Vector3(0, 1, 0)), density: uniform(.0005), height: uniform(100), base: uniform(0), exposure: uniform(1), blur: uniform(1), boost: uniform(0), fade: uniform(1), inv: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), focus: uniform(vec2(0).value || new THREE.Vector2(0, 0)), saturation: uniform(1.08), contrast: uniform(1.06), warmth: uniform(0) }
+  const u = { fog: uniform(new THREE.Vector3(.6, .7, .85)), glow: uniform(new THREE.Vector3(1, .9, .7)), sun: uniform(new THREE.Vector3(0, 1, 0)), density: uniform(.0005), height: uniform(100), base: uniform(0), exposure: uniform(1), blur: uniform(1), boost: uniform(0), fade: uniform(1), layer: uniform(0), layerHeight: uniform(10), inv: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), up: uniform(new THREE.Vector3(0, 1, 0)), world: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), focus: uniform(vec2(0).value || new THREE.Vector2(0, 0)), saturation: uniform(1.08), contrast: uniform(1.06), warmth: uniform(0) }
   const scenePass = pass(scene, camera); scenePass.setResolutionScale(tier.scale)
-  scenePass.setMRT(mrt({ output, normal: packNormalToRGB(normalView), velocity })); const nt = scenePass.getTexture('normal'); nt.type = THREE.UnsignedByteType
+  // Rain and halos blend into these too; without a blend mode they would punch zeroed holes in them.
+  const targets = mrt({ output, normal: vec4(packNormalToRGB(normalView), 0), velocity }); for (const n of ['normal', 'velocity']) targets.setBlendMode(n, new THREE.BlendMode(THREE.MaterialBlending)); scenePass.setMRT(targets); const nt = scenePass.getTexture('normal'); nt.type = THREE.UnsignedByteType
   const color = scenePass.getTextureNode('output'), depth = scenePass.getTextureNode('depth'), vel = scenePass.getTextureNode('velocity'), normal = scenePass.getTextureNode('normal')
   let aoTex = null
   if (tier.ao) { const g = ao(depth, sample(uvn => unpackRGBToNormal(normal.sample(uvn).rgb)), camera); g.resolutionScale = .5; g.radius.value = 1.1; g.thickness.value = 1.2; g.distanceExponent.value = 1.2; g.scale.value = 1.15; g.samples.value = tier.name === 'ultra' ? 16 : 10; g.useTemporalFiltering = true; aoTex = g.getTextureNode() }
   const lit = Fn(() => {
     const c = color.rgb.min(14).toVar(), d = depth.r, view = getViewPosition(screenUV, d, u.inv), dist = length(view), sky = d.greaterThanEqual(.999999)
     if (aoTex) { const a = aoTex.sample(screenUV).r; const lum = luminance(c); c.mulAssign(select(sky, float(1), mix(a, 1, saturate(lum.sub(.55).mul(.9)).mul(.6)).mul(1).add(smoothstep(60, 180, dist).mul(a.oneMinus())))) }
+    // Wet ground mirrors what is on screen; anything off screen keeps the sky reflection it already has.
+    if (cond.wet && tier.ao) {
+      const N4 = normal.sample(screenUV), amt = N4.a
+      If(amt.greaterThan(.04).and(sky.not()), () => {
+        const n = normalize(unpackRGBToNormal(N4.rgb)), I = normalize(view), j = interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(5.31)).mul(97))), j2 = fract(j.mul(7.77)), R = normalize(reflect(I, n).add(u.up.mul(j.sub(.5)).mul(mix(.22, .03, amt)))), F = pow(saturate(dot(I, n).add(1)), 4).mul(.9).add(.05), hit = vec3(0).toVar(), got = float(0).toVar(), t = float(.25).toVar()
+        Loop({ start: int(0), end: int(26), type: 'int', condition: '<' }, () => {
+          const s0 = t.mul(j2.mul(.24).add(1)), q = view.add(R.mul(s0)), h = u.proj.mul(vec4(q, 1)), st = h.xy.div(h.w).mul(vec2(.5, -.5)).add(.5)
+          If(h.w.lessThan(.1).or(st.x.lessThan(0)).or(st.x.greaterThan(1)).or(st.y.lessThan(0)).or(st.y.greaterThan(1)), () => { Break() })
+          const dz = depth.sample(st).r, z = getViewPosition(st, dz, u.inv).z, gap = z.sub(q.z)
+          If(gap.greaterThan(.02).and(gap.lessThan(s0.mul(.3).add(.35))).and(dz.lessThan(.99999)), () => { hit.assign(color.sample(st).rgb.min(9)); got.assign(smoothstep(0, .08, st.x).mul(smoothstep(1, .92, st.x)).mul(smoothstep(0, .06, st.y))); Break() })
+          t.mulAssign(1.235)
+        })
+        c.assign(mix(c, hit, got.mul(F).mul(amt)))
+      })
+    }
     // Height-weighted haze with forward scattering toward the sun.
-    const wp = u.world.mul(vec4(view, 1)).xyz, dir = wp.sub(u.eye).div(dist.max(.001)), mid = max(wp.y.add(u.eye.y).mul(.5).sub(u.base), 0), od = dist.mul(u.density).mul(exp(mid.negate().div(u.height))), f = exp(od.negate()).oneMinus(), g = pow(saturate(dot(dir, u.sun)), 7), haze = mix(u.fog, u.glow.mul(length(u.fog)).mul(1.5), g.mul(.75))
+    const wp = u.world.mul(vec4(view, 1)).xyz, dir = wp.sub(u.eye).div(dist.max(.001)), mid = max(wp.y.add(u.eye.y).mul(.5).sub(u.base), 0), od = dist.mul(u.density).mul(exp(mid.negate().div(u.height))), bank = texture(noiseTexture(), wp.xz.mul(.0035).add(time.mul(.002))).g.mul(1.5).add(.2), low = dist.min(900).mul(u.layer).mul(exp(max(min(wp.y, u.eye.y).add(max(wp.y.sub(u.eye.y), 0).mul(.3)).sub(u.base), 0).div(u.layerHeight).negate())).mul(bank), f = exp(od.add(low).negate()).oneMinus(), g = pow(saturate(dot(dir, u.sun)), 7), haze = mix(u.fog, u.glow.mul(length(u.fog)).mul(1.5), g.mul(.75))
     return vec4(select(sky, c, mix(c, haze, f)), 1)
   })()
   const resolved = taau(rtt(lit, null, null, { resolutionScale: tier.scale, depthBuffer: false }), depth, vel, camera), tex = resolved.getTextureNode()
@@ -42,5 +59,5 @@ export function createPipeline(renderer, scene, camera) {
     return vec4(w.add(grain).mul(u.fade), 1)
   })()
   p.outputNode = film
-  return { p, u, scenePass, setSky(s) { u.fog.value.copy(s.fogColor.value); u.glow.value.copy(s.glow.value); u.sun.value.copy(s.sunDir); u.density.value = s.mood.density; u.height.value = s.mood.height; u.exposure.value = s.mood.exposure }, render() { camera.updateMatrixWorld(); u.inv.value.copy(camera.projectionMatrixInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.setFromMatrixPosition(camera.matrixWorld); p.render() } }
+  return { p, u, scenePass, setSky(s) { u.fog.value.copy(s.fogColor.value); u.glow.value.copy(s.glow.value); u.sun.value.copy(s.sunDir); u.density.value = s.mood.density; u.height.value = s.mood.height; u.exposure.value = s.mood.exposure; u.layer.value = s.mood.layer; u.layerHeight.value = s.mood.layerHeight; u.saturation.value = s.mood.saturation; u.contrast.value = s.mood.contrast; u.warmth.value = s.mood.warmth }, render() { camera.updateMatrixWorld(); u.inv.value.copy(camera.projectionMatrixInverse); u.world.value.copy(camera.matrixWorld); u.proj.value.copy(camera.projectionMatrix); u.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse); u.eye.value.setFromMatrixPosition(camera.matrixWorld); p.render() } }
 }

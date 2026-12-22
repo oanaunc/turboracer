@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { texture, attribute, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, saturate, abs, max, min, fract, step, cameraPosition, length, normalize, transformNormalToView, uniform, floor, sin, tangentWorld } from 'three/tsl'
+import { texture, attribute, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, saturate, abs, max, min, fract, step, cameraPosition, length, normalize, transformNormalToView, uniform, floor, sin, tangentWorld, time, mrt, packNormalToRGB, normalView, exp } from 'three/tsl'
 import { material } from '../gfx/assets.js'
 import { noiseTexture } from '../gfx/noise.js'
 import { fix } from './terrain.js'
-export async function buildRoad(scene, t, { wet = 0 } = {}) {
+export async function buildRoad(scene, t, { wet = 0, rain = 0, cover = 0 } = {}) {
   const [base, crack, fine] = await Promise.all([material('ground', 'asphalt_04'), material('ground', 'asphalt_02'), material('ground', 'clean_asphalt')]), city = t.district.key === 'city', group = new THREE.Group(), over = city ? .02 : .55
   const cols = 14, W = t.half + over, seg = 128, uWet = uniform(wet)
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), a = attribute('road', 'vec2'), lat = a.x, s = a.y, p = positionWorld, nt = noiseTexture(), dist = length(cameraPosition.sub(p)), near = smoothstep(14, 60, dist).oneMinus()
@@ -20,7 +20,12 @@ export async function buildRoad(scene, t, { wet = 0 } = {}) {
   c = mix(c, vec3(.66, .66, .62), white.mul(.88)); c = mix(c, vec3(.68, .4, .06), yellow.mul(.88)); const paint = max(white, yellow)
   const puddle = smoothstep(.52, .62, N1.b.add(N2.g.mul(.18)).sub(wheel.mul(-.05))).mul(uWet), damp = uWet.mul(.55); c = c.mul(damp.mul(-.6).add(1)).mul(puddle.mul(-.35).add(1))
   m.colorNode = vec4(c, 1); m.roughnessNode = mix(mix(max(mix(An.z, Cn.z, crackW).mul(.95), .55).sub(wheel.mul(.12)), .5, paint.mul(.6)), mix(.3, .03, puddle), uWet)
-  const n = An.xy.mul(2).sub(1).mul(near.mul(.55)).add(F.xy.mul(2).sub(1).mul(near.mul(.35))).add(Cn.xy.mul(2).sub(1).mul(crackW).mul(near.mul(.5).add(.25))).mul(puddle.oneMinus()), T = attribute('tan', 'vec2'); m.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(T.y.negate(), 0, T.x).mul(n.x)).add(vec3(T.x, 0, T.y).mul(n.y))))
+  const n = An.xy.mul(2).sub(1).mul(near.mul(.55)).add(F.xy.mul(2).sub(1).mul(near.mul(.35))).add(Cn.xy.mul(2).sub(1).mul(crackW).mul(near.mul(.5).add(.25))).mul(puddle.oneMinus()), T = attribute('tan', 'vec2');
+  // Rain rings on standing water, then a reflection amount for the screen-space pass.
+  const ring = (k, o) => { const g = p.xz.mul(k).add(o), id = floor(g), r = fract(sin(id.x.mul(127.1).add(id.y.mul(311.7))).mul(43758.5)), t = fract(time.mul(1.4).add(r)), q = fract(g).sub(.5).sub(vec2(r.sub(.5), fract(r.mul(17)).sub(.5)).mul(.5)), d = length(q), e = d.sub(t.mul(.36)); return q.div(d.max(.01)).mul(sin(e.mul(70)).mul(exp(e.mul(e).mul(-420))).mul(t.oneMinus())) }, rip = rain ? ring(2.6, 0).add(ring(3.7, .37)).mul(puddle.mul(.16).add(.03)).mul(near).mul(rain) : vec2(0)
+  m.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(rip.x, 0, rip.y)).add(vec3(T.y.negate(), 0, T.x).mul(n.x)).add(vec3(T.x, 0, T.y).mul(n.y))))
+  if (wet) m.mrtNode = mrt({ normal: vec4(packNormalToRGB(normalView), mix(.42, 1, puddle).mul(uWet)) })
+  m.userData.road = n => cover ? smoothstep(.36, .7, n.mul(.5).add(N1.r.mul(.35)).add(smoothstep(t.half - 2.2, t.half + .3, abs(lat)).mul(.8)).sub(wheel.mul(.32)).add(smoothstep(.5, 0, x).mul(.14))).mul(.92) : float(0)
   if (!city) { m.alphaTest = .5; m.opacityNode = smoothstep(0, .12, float(W).sub(abs(lat)).sub(N2.r.mul(.35)).sub(N3.g.mul(.16)).add(.12)) }
   for (let s0 = 0; s0 < t.count; s0 += seg) {
     const n = Math.min(seg, t.count - s0) + 1, V = n * (cols + 1), P = new Float32Array(V * 3), Q = new Float32Array(V * 3), R = new Float32Array(V * 2), K = new Float32Array(V), X = new Float32Array(V * 2), ix = []

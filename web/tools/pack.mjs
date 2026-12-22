@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 sharp.cache(false)
-const S = 'sources', O = 'public/art', args = process.argv.slice(2), only = k => !args.length || args.includes(k)
+const S = 'sources', O = 'public/art', args = process.argv.slice(2), only = k => !args.length || args.includes(k) // cars may be followed by one body name
 const mk = d => fs.mkdirSync(`${O}/${d}`, { recursive: true })
 const raw = (f, n, c = 3) => sharp(f, { limitInputPixels: false }).resize(n, n, { kernel: 'lanczos3', fit: 'fill' }).toColourspace('srgb').removeAlpha().raw().toBuffer().then(b => b.length === n * n * c ? b : (() => { const k = b.length / (n * n), o = Buffer.alloc(n * n * 3); for (let i = 0; i < n * n; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = b[i * k + (k < 3 ? 0 : j)]; return o })())
 // Colour in one image; normal X, normal Y and roughness share the second.
@@ -101,5 +101,11 @@ if (only('skies')) {
   fs.writeFileSync(`${O}/skies/skies.json`, JSON.stringify(meta))
 }
 const gp = 'node_modules/.bin/gltfpack'
-if (only('cars')) { mk('licensed'); for (const f of fs.readdirSync(`${S}/cars`).filter(f => f.endsWith('.glb'))) { execFileSync(gp, ['-i', `${S}/cars/${f}`, '-o', `${O}/licensed/${f}`, '-cc', '-kn', '-km', '-vp', '16', '-vn', '10', '-vtf']); console.log(f, fs.statSync(`${O}/licensed/${f}`).size) } }
+const free = f => f.startsWith('type4') ? 'cars' : 'licensed'
+if (only('cars')) { mk('licensed'); mk('cars'); const pick = args[1]; for (const f of fs.readdirSync(`${S}/cars`).filter(f => f.endsWith('.glb') && (!pick || f.startsWith(pick)))) { execFileSync(gp, ['-i', `${S}/cars/${f}`, '-o', `${O}/${free(f)}/${f}`, '-cc', '-kn', '-km', '-vp', '16', '-vn', '12', '-vtf']); console.log(f, fs.statSync(`${O}/${free(f)}/${f}`).size) } }
 if (only('props')) { mk('props'); for (const f of fs.readdirSync(`${S}/props`).filter(f => f.endsWith('.glb') && !f.startsWith('_'))) { const t = `${S}/props/_${f}`; execFileSync('node_modules/.bin/gltf-transform', ['optimize', `${S}/props/${f}`, `${O}/props/${f}`, '--texture-compress', 'webp', '--texture-size', '1024', '--compress', 'meshopt', '--simplify', 'false', '--flatten', 'true', '--join', 'true', '--palette', 'false']); console.log(f, fs.statSync(`${O}/props/${f}`).size) } }
+// ---- eroded mountain ranges --------------------------------------------------
+if (only('ranges')) {
+  // Row deltas split into low and high bytes gzip far better than raw heights.
+  mk('ranges'); const zlib = await import('node:zlib'), N = 1024; for (const f of fs.readdirSync(`${S}/ranges`).filter(f => f.endsWith('.raw'))) { const b = fs.readFileSync(`${S}/ranges/${f}`), h = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + N * N * 2)), o = Buffer.alloc(N * N * 3); for (let i = 0; i < N * N; i++) { const v = (((h[i] >> 3) - (i % N ? h[i - 1] >> 3 : 0)) & 65535); o[i] = v & 255; o[i + N * N] = v >> 8; o[i + 2 * N * N] = b[2 * N * N + i] & 0xf0 } const z = zlib.gzipSync(o, { level: 9 }); fs.writeFileSync(`${O}/ranges/${f.replace('.raw', '.bin')}`, z); console.log(f, z.length) }
+}

@@ -27,8 +27,9 @@ export const cars = [{"id": 0, "name": "SOLSTICE", "line": "An elegant grand tou
   {"id": 4, "name": "SPECTRE", "line": "Leave nothing but light", "price": 9000, "speed": 70.0, "handling": 1.05, "color": "#F576C5", "design": "Hyper", "kit": 0, "cls": "B", "finish": "pearl"},
   {"id": 5, "name": "AFTERLIGHT", "line": "Tomorrow belongs to you", "price": 13000, "speed": 74.0, "handling": 1.25, "color": "#D9F8F5", "design": "Hyper", "kit": 0, "cls": "A", "finish": "pearl"},
   {"id": 6, "name": "RAVINE", "line": "A badlands brawler", "price": 2600, "speed": 58.0, "handling": 0.9, "color": "#6F7D45", "design": "RivalPickup", "kit": 1, "cls": "D", "finish": "matte"},
-  {"id": 7, "name": "MERIDIAN GT-S", "line": "The grand tourer, sharpened", "price": 4800, "speed": 63.0, "handling": 1.08, "color": "#1F4FC9", "design": "LuxurySedan", "kit": 1, "cls": "C", "finish": "metallic"},
+  {"id": 7, "name": "MERIDIAN GT-S", "line": "Clean lines, mid-engined", "price": 4800, "speed": 63.0, "handling": 1.08, "color": "#1F4FC9", "design": "Type4", "kit": 0, "cls": "C", "finish": "metallic"},
   {"id": 8, "name": "KOMET R", "line": "Stripped, winged, furious", "price": 7500, "speed": 67.0, "handling": 1.3, "color": "#F1F1EC", "design": "SportsCoupe", "kit": 2, "cls": "B", "finish": "metallic"},
   {"id": 9, "name": "VANTA NOCTIS", "line": "Midnight carbon grand tourer", "price": 11000, "speed": 72.0, "handling": 1.05, "color": "#15191F", "design": "ConceptGT", "kit": 1, "cls": "A", "finish": "matte"},
   {"id": 10, "name": "AURORA SPEEDSTER", "line": "Roofless, relentless", "price": 15500, "speed": 76.0, "handling": 1.2, "color": "#E5262E", "design": "Roadster", "kit": 2, "cls": "A", "finish": "metallic"},
-  {"id": 11, "name": "SPECTRE GT3", "line": "Built to win the Festival", "price": 21000, "speed": 80.0, "handling": 1.32, "color": "#1CB6FF", "design": "Hyper", "kit": 2, "cls": "S", "finish": "pearl"}]
+  {"id": 11, "name": "SPECTRE GT3", "line": "Built to win the Festival", "price": 21000, "speed": 80.0, "handling": 1.32, "color": "#1CB6FF", "design": "Hyper", "kit": 2, "cls": "S", "finish": "pearl"},
+  {"id": 12, "name": "TRIAL X", "line": "Prototype on test", "price": 0, "speed": 74.0, "handling": 1.2, "color": "#1D4FC4", "design": "Trial", "kit": 0, "cls": "A", "finish": "metallic", "trial": true}]

@@ -1,15 +1,24 @@
 import * as THREE from 'three/webgpu'
-import { Fn, texture, attribute, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, saturate, cameraPosition, length, abs, max, normalize, transformNormalToView, cameraViewMatrix, time, uniform, dot, pow, sin } from 'three/tsl'
+import { Fn, texture, attribute, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, saturate, cameraPosition, length, abs, max, normalize, transformNormalToView, cameraViewMatrix, time, uniform, dot, pow, sin, floor, fract, dFdx, dFdy } from 'three/tsl'
 import { fbm, ridge, noise, noiseTexture } from '../gfx/noise.js'
-import { material } from '../gfx/assets.js'
+import { material, once, base } from '../gfx/assets.js'
+import { random } from '../track.js'
 const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const BIOME = {
-  coast: { hills: 13, freq: .0052, peaks: 150, sea: true, ground: ['sparse_grass', 'withered_grass', 'gravelly_sand', 'cliff_side'], tint: [[1.75, 1.95, 1.25], [.72, .74, .5], [1.05, 1.02, 1], [.85, .95, 1.05]], grass: 1 },
-  city: { hills: 1.2, freq: .006, peaks: 60, ground: ['sparse_grass', 'concrete_pavers', 'gravelly_sand', 'rock_face'], tint: [[1.6, 1.85, 1.2], [1, 1, 1], [.8, .85, .95], [1, 1, 1]], grass: .7 },
-  canyon: { hills: 26, freq: .0065, peaks: 170, mesa: true, ground: ['withered_grass', 'red_sand', 'red_laterite_soil_stones', 'cliff_side'], tint: [[.95, .72, .48], [1.15, .88, .68], [1.35, 1.05, .85], [1.1, .92, .82]], grass: .3 },
-  summit: { hills: 34, freq: .0058, peaks: 420, snow: 190, ground: ['sparse_grass', 'forrest_ground_01', 'gravelly_sand', 'aerial_rocks_02'], tint: [[1.5, 1.75, 1.2], [.72, .8, .58], [.85, .85, .88], [.95, .98, 1.08]], grass: 1 }
+  coast: { hills: 13, freq: .0052, peaks: 210, range: ['hills1', 'hills2', 'hills3'], sea: true, ground: ['sparse_grass', 'withered_grass', 'gravelly_sand', 'cliff_side'], tint: [[1.75, 1.95, 1.25], [.72, .74, .5], [1.05, 1.02, 1], [.85, .95, 1.05]], grass: 1 },
+  city: { hills: 1.2, freq: .006, peaks: 130, range: ['hills3', 'hills1'], ground: ['sparse_grass', 'concrete_pavers', 'gravelly_sand', 'rock_face'], tint: [[1.6, 1.85, 1.2], [1, 1, 1], [.8, .85, .95], [1, 1, 1]], grass: .7 },
+  canyon: { hills: 26, freq: .0065, peaks: 250, range: ['canyon1', 'canyon2'], mesa: true, ground: ['withered_grass', 'red_sand', 'red_laterite_soil_stones', 'cliff_side'], tint: [[.95, .72, .48], [1.15, .88, .68], [1.35, 1.05, .85], [1.1, .92, .82]], grass: .3 },
+  summit: { hills: 34, freq: .0058, peaks: 640, range: ['alpine1', 'alpine2', 'alpine3'], snow: 230, ground: ['sparse_grass', 'forrest_ground_01', 'gravelly_sand', 'aerial_rocks_02'], tint: [[1.5, 1.75, 1.2], [.72, .8, .58], [.85, .85, .88], [.95, .98, 1.08]], grass: 1 }
 }
+// River-eroded ranges from tools/mountains.c: height plus drainage, turned to a new angle on every circuit.
+const N0 = 1024, CELL = 5
+const range = name => once('range' + name, async () => {
+  const z = new Uint8Array(await (await fetch(`${base}ranges/${name}.bin`)).arrayBuffer()), b = z[0] === 31 && z[1] === 139 ? new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : z, h = new Float32Array(N0 * N0)
+  for (let j = 0; j < N0; j++) { let v = 0; for (let i = 0; i < N0; i++) { const k = j * N0 + i; v = (v + b[k] + (b[k + N0 * N0] << 8)) & 65535; h[k] = (v & 8191) / 8191 } } return { h, flow: b.subarray(2 * N0 * N0) }
+})
 export class Terrain {
+  async load() { const id = this.track.id, r = random(77 + id), a = r() * 6.283; this.range = await range(this.b.range[(id >> 2) % this.b.range.length]); this.turn = [Math.cos(a), Math.sin(a), r() < .5 ? -1 : 1]; this.fit = 720 / (this.track.radius + 70); return this }
+  sample(a, x, z) { const [c, s, m] = this.turn, f = this.fit / CELL, u = (x * c + z * s) * f * m + N0 / 2, v = (z * c - x * s) * f + N0 / 2; if (u < 1 || v < 1 || u > N0 - 2.01 || v > N0 - 2.01) return 0; const i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, k = j * N0 + i; return (a[k] * (1 - p) + a[k + 1] * p) * (1 - q) + (a[k + N0] * (1 - p) + a[k + N0 + 1] * p) * q }
   constructor(track) {
     this.track = track; this.b = BIOME[track.district.key]; this.reach = track.radius + 260
     // Broad land surface follows the average road level so cuttings and banks stay plausible.
@@ -21,7 +30,7 @@ export class Terrain {
   natural(x, z) {
     const b = this.b, id = this.track.id * 13.7, f = b.freq; let y = this.low(x, z), h = fbm(x * f + id, z * f - id, 5) * b.hills * 1.5 + noise(x * .045, z * .045) * .5
     if (b.mesa) { const m = fbm(x * .0042 + id, z * .0042, 3) * 1.6; h = h * .45 + sm(.12, .22, m) * 26 + sm(.42, .5, m) * 24 + sm(.12, .5, m) * 6 }
-    const r = Math.hypot(x, z), far = sm(this.track.radius + 90, this.track.radius + 900, r); let p = far * b.peaks * (b.mesa ? (sm(.38, .46, ridge(x * .0016 + id, z * .0016, 3)) * .6 + sm(.55, .6, ridge(x * .0016 + id, z * .0016, 4)) * .4) : (ridge(x * .0014 + id, z * .0014, 6) * 1.15 - .12))
+    const r = Math.hypot(x, z), far = sm(this.track.radius + 40, this.track.radius + 240, r), p = far * b.peaks * this.sample(this.range.h, x, z); h *= 1 - far * .75
     y += h + p
     if (b.sea) { const s = x * this.seaDir[0] + z * this.seaDir[1] - this.seaAt + fbm(x * .008, z * .008, 3) * 46; y = y * (1 - sm(-10, 90, s)) + (-9) * sm(-10, 90, s) }
     return y
@@ -34,18 +43,23 @@ export class Terrain {
   }
 }
 export function sampleGround(set, uv1, w) { const a = texture(set.c, uv1), n = texture(set.n, uv1); return { c: a.rgb, n: n.rgb } }
-export async function buildTerrain(scene, ter, sky, tier) {
-  const t = ter.track, b = ter.b, group = new THREE.Group(), sets = await Promise.all(b.ground.map(n => material('ground', n))), N = Math.round(1700 / tier.terrain), H = t.radius + 160, FAR = t.radius + 1900
-  const warp = u => { const k = .8, a = Math.abs(u), s = Math.sign(u); return s * (a < k ? a / k * H : H + (FAR - H) * ((a - k) / (1 - k)) ** 1.6 * 1) }
+export async function buildTerrain(scene, ter, sky, tier, cond = {}) {
+  const t = ter.track, b = ter.b, group = new THREE.Group(), sets = await Promise.all(b.ground.map(n => material('ground', n))), N = Math.round(1500 / tier.terrain), H = t.radius + 160, FAR = Math.min(t.radius + 1900, 2480 / ter.fit)
+  const warp = u => u * H
   const pos = new Float32Array((N + 1) ** 2 * 3), info = new Float32Array((N + 1) ** 2 * 2), W = N + 1, o = {}
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const k = j * W + i, x = warp(i / N * 2 - 1), z = warp(j / N * 2 - 1); t.nearest(x, z, 64, o); let y = ter.height(x, z, o); const d = o.d - t.half; if (d < 27) y -= .5 + sm(27, 12, d) * .9; pos.set([x, y, z], k * 3); info[k * 2] = Math.min(60, d); info[k * 2 + 1] = 0 }
   const nor = new Float32Array(pos.length); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const l = j * W + Math.max(0, i - 1), r = j * W + Math.min(N, i + 1), d = Math.max(0, j - 1) * W + i, u = Math.min(N, j + 1) * W + i, gx = (pos[r * 3 + 1] - pos[l * 3 + 1]) / (pos[r * 3] - pos[l * 3]), gz = (pos[u * 3 + 1] - pos[d * 3 + 1]) / (pos[u * 3 + 2] - pos[d * 3 + 2]), q = 1 / Math.hypot(gx, 1, gz); nor.set([-gx * q, q, -gz * q], (j * W + i) * 3) }
-  const mat = groundMaterial(ter, sets), C = 9
+  const mat = groundMaterial(ter, sets, cond), C = 9
   for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) {
     const i0 = Math.floor(ci * N / C), i1 = Math.floor((ci + 1) * N / C), j0 = Math.floor(cj * N / C), j1 = Math.floor((cj + 1) * N / C), w = i1 - i0 + 1, h = j1 - j0 + 1, P = new Float32Array(w * h * 3), Q = new Float32Array(w * h * 3), I = new Float32Array(w * h * 2), ix = new Uint32Array((w - 1) * (h - 1) * 6); let q = 0
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j + j0) * W + i + i0, m = j * w + i; for (let c = 0; c < 3; c++) { P[m * 3 + c] = pos[k * 3 + c]; Q[m * 3 + c] = nor[k * 3 + c] } I[m * 2] = info[k * 2]; if (i < w - 1 && j < h - 1) { ix.set([m, m + w, m + 1, m + 1, m + w, m + w + 1], q); q += 6 } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setAttribute('info', new THREE.BufferAttribute(I, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; group.add(m)
   }
+  // Mountains get their own even grid so ridges and gullies keep their shape to the horizon.
+  { const step = tier.terrain * 2.9, n = Math.ceil(2 * FAR / step), w = n + 1, Y = new Float32Array(w * w), F = new Float32Array(w * w); for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const x = -FAR + i * step, z = -FAR + j * step, k = j * w + i; if (Math.max(Math.abs(x), Math.abs(z)) < H - step * 3) continue; Y[k] = ter.natural(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < H ? 2.5 : 0); F[k] = ter.sample(ter.range.flow, x, z) / 255 }
+    const C = 8; for (let cj = 0; cj < C; cj++) for (let ci = 0; ci < C; ci++) { const i0 = Math.floor(ci * n / C), i1 = Math.floor((ci + 1) * n / C), j0 = Math.floor(cj * n / C), j1 = Math.floor((cj + 1) * n / C), cw = i1 - i0 + 1, ch = j1 - j0 + 1, P = new Float32Array(cw * ch * 3), Q = new Float32Array(cw * ch * 3), I = new Float32Array(cw * ch * 2), ix = []
+      for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const gi = i + i0, gj = j + j0, k = gj * w + gi, m = j * cw + i, x = -FAR + gi * step, z = -FAR + gj * step, l = Y[gj * w + Math.max(0, gi - 1)], r = Y[gj * w + Math.min(n, gi + 1)], d = Y[Math.max(0, gj - 1) * w + gi], u = Y[Math.min(n, gj + 1) * w + gi], gx = (r - l) / (2 * step), gz = (u - d) / (2 * step), q = 1 / Math.hypot(gx, 1, gz); P.set([x, Y[k], z], m * 3); Q.set([-gx * q, q, -gz * q], m * 3); I[m * 2] = 90; I[m * 2 + 1] = F[k]; if (i < cw - 1 && j < ch - 1 && Math.max(Math.abs(x + step / 2), Math.abs(z + step / 2)) > H - step) ix.push(m, m + cw, m + 1, m + 1, m + cw, m + cw + 1) }
+      if (!ix.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); g.setAttribute('info', new THREE.BufferAttribute(I, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m) } }
   // Fine verge strips that follow the road: gutter, ditch, bank.
   const lat = [-.1, .25, .6, 1, 1.5, 2.1, 2.8, 3.6, 4.6, 6, 8, 10.5, 13.5, 17, 21, 25.5, 30], L = lat.length, seg = 128
   for (const side of [-1, 1]) for (let s0 = 0; s0 < t.count; s0 += seg) {
@@ -58,20 +72,32 @@ export async function buildTerrain(scene, ter, sky, tier) {
 }
 // Make every triangle face up.
 export function fix(ix, P) { for (let i = 0; i < ix.length; i += 3) { const [a, b, c] = [ix[i] * 3, ix[i + 1] * 3, ix[i + 2] * 3], ny = (P[b + 2] - P[a + 2]) * (P[c] - P[a]) - (P[b] - P[a]) * (P[c + 2] - P[a + 2]); if (ny < 0) { const k = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = k } } }
-function groundMaterial(ter, S) {
-  const b = ter.b, nt = noiseTexture(), m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), p = positionWorld, d = attribute('info', 'vec2').x, dist = length(cameraPosition.sub(p)), T = b.tint.map(c => vec3(...c)), near = smoothstep(18, 70, dist).oneMinus()
-  const lay = (i, s, w = 1) => { const u = p.xz.mul(s), v = p.zx.mul(s * .23).add(.37), k = near.mul(.62).add(.12), a = mix(texture(S[i].c, v).rgb, texture(S[i].c, u).rgb, k), n = texture(S[i].n, u).rgb; return { c: a.mul(T[i]), n: n.xy.mul(2).sub(1).mul(near.mul(.85).add(.15)), r: n.z } }
-  const N1 = texture(nt, p.xz.mul(.0061)), N2 = texture(nt, p.xz.mul(.047)), N3 = texture(nt, p.xz.mul(.31)), slope = normalWorld.y.oneMinus()
-  const g = lay(0, .42), h = lay(1, .3), v = lay(2, .55)
-  const tri = abs(normalWorld), rx = texture(S[3].c, p.zy.mul(.085).add(N2.r.mul(.05))).rgb, rz = texture(S[3].c, p.xy.mul(.085).add(N2.r.mul(.05))).rgb, rn = texture(S[3].n, mix(p.xy, p.zy, smoothstep(-.1, .1, tri.x.sub(tri.z))).mul(.085)).rgb, rock = mix(rz, rx, smoothstep(-.12, .12, tri.x.sub(tri.z))).mul(T[3])
-  const wh = smoothstep(.36, .64, N1.g.mul(.6).add(N2.g.mul(.4))), wr = smoothstep(b.mesa ? .16 : .2, b.mesa ? .34 : .4, slope.add(N2.b.sub(.5).mul(.16))), edge = d.add(N3.r.sub(.5).mul(1.5)).add(N2.r.sub(.5).mul(1.6)), wv = smoothstep(.5, 1.9, edge).oneMinus()
+// Two shifted samples blended by slow noise: the photograph never lines up with itself, so nothing tiles.
+function scatter(tex, u, k) { const l = k.mul(8), i = floor(l), f = fract(l), a = sin(vec2(3, 7).mul(i)).mul(.5), b = sin(vec2(3, 7).mul(i.add(1))).mul(.5), dx = dFdx(u), dy = dFdy(u), A = texture(tex, u.add(a)).grad(dx, dy).rgb, B = texture(tex, u.add(b)).grad(dx, dy).rgb; return mix(A, B, smoothstep(.2, .8, f.sub(A.sub(B).dot(vec3(1)).mul(.1)))) }
+function groundMaterial(ter, S, cond) {
+  const b = ter.b, nt = noiseTexture(), m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), p = positionWorld, info = attribute('info', 'vec2'), d = info.x, flow = info.y, dist = length(cameraPosition.sub(p)), T = b.tint.map(c => vec3(...c)), near = smoothstep(18, 70, dist).oneMinus()
+  const N0 = texture(nt, p.xz.mul(.0013)), N1 = texture(nt, p.xz.mul(.0061)), N2 = texture(nt, p.xz.mul(.047)), N3 = texture(nt, p.xz.mul(.31)), slope = normalWorld.y.oneMinus(), pick = texture(nt, p.xz.mul(.004)).b
+  const autumn = cond.season === 'autumn' ? vec3(1.5, 1, .55) : cond.season === 'spring' ? vec3(.92, 1.12, .8) : vec3(1)
+  const lay = (i, s) => { const u = p.xz.mul(s), v = p.zx.mul(s * .137).add(.37), a = mix(scatter(S[i].c, v, pick), texture(S[i].c, u).rgb, near.mul(.75)), n = texture(S[i].n, u).rgb; return { c: a.mul(T[i]), n: n.xy.mul(2).sub(1).mul(near.mul(.85).add(.15)), r: n.z } }
+  const g = lay(0, .42), h = lay(1, .3), v = lay(2, .55); g.c = g.c.mul(autumn)
+  // Cliffs: two scales of rock on whichever wall faces us, with bedding that follows height.
+  const tri = abs(normalWorld), side = smoothstep(-.12, .12, tri.x.sub(tri.z)), wall = q => { const a = vec2(p.x, p.y).mul(q), c = vec2(p.z, p.y).mul(q); return mix(scatter(S[3].c, a, pick), scatter(S[3].c, c, pick), side) }, far = smoothstep(40, 260, dist), rock0 = mix(wall(.085), wall(.0135), far.mul(.7).add(.15)), rn = mix(texture(S[3].n, mix(p.xy, p.zy, side).mul(.085)).rgb, texture(S[3].n, mix(p.xy, p.zy, side).mul(.0135)).rgb, far)
+  const bed = p.y.add(N0.r.mul(b.mesa ? 26 : 90)).add(N2.g.mul(4)), strata = texture(nt, vec2(bed.mul(b.mesa ? .021 : .009), N0.g.mul(.2))).r, rock1 = rock0.mul(T[3]).mul(mix(vec3(.72, .7, .7), vec3(1.2, 1.12, 1.04), strata)).mul(b.mesa ? mix(vec3(1.12, .78, .62), vec3(1.1, 1.02, .86), smoothstep(.45, .62, strata)) : mix(vec3(.92, .95, 1.02), vec3(1.08, 1, .92), N0.b)), rock = b.snow ? mix(vec3(rock1.dot(vec3(.3, .55, .15))).mul(vec3(1.02, 1, 1)), rock1, .22).mul(.92) : rock1
+  const wh = smoothstep(.36, .64, N1.g.mul(.6).add(N2.g.mul(.4))), cut = slope.add(N2.b.sub(.5).mul(.14)).add(N1.b.sub(.5).mul(.1)), wr = smoothstep(b.mesa ? .13 : .17, b.mesa ? .26 : .31, cut), scree = smoothstep(.09, .16, cut).mul(wr.oneMinus()).mul(smoothstep(80, 200, d.mul(3))), edge = d.add(N3.r.sub(.5).mul(1.5)).add(N2.r.sub(.5).mul(1.6)), wv = smoothstep(.5, 1.9, edge).oneMinus()
   let c = mix(g.c, h.c, wh), n = mix(g.n, h.n, wh), r = mix(g.r, h.r, wh); c = mix(c, v.c, wv); n = mix(n, v.n, wv); r = mix(r, v.r, wv)
-  c = mix(c, rock, wr); n = mix(n, rn.xy.mul(2).sub(1).mul(1.3), wr); r = mix(r, rn.z, wr)
+  if (ter.track.district.key === 'city') { const u = smoothstep(70, 46, d.add(N1.r.mul(14))); c = mix(c, h.c, u); n = mix(n, h.n, u); r = mix(r, h.r, u) }
+  c = mix(c, v.c.mul(.8), scree.mul(.75)); c = mix(c, rock, wr); n = mix(n, rn.xy.mul(2).sub(1).mul(1.3), wr); r = mix(r, rn.z, wr)
+  // Gullies hold damp soil and scrub.
+  c = c.mul(mix(1, .68, smoothstep(.35, .8, flow).mul(smoothstep(60, 90, d))))
   if (b.sea) { const sand = smoothstep(2.2, .6, p.y.add(N2.r.mul(1.2))); c = mix(c, vec3(.52, .43, .3).mul(N3.r.mul(.3).add(.8)), sand); c = c.mul(mix(1, .5, smoothstep(.55, .1, p.y))) }
-  if (b.snow) { const s = smoothstep(b.snow - 40, b.snow + 50, p.y.add(N1.r.sub(.5).mul(120))).mul(smoothstep(.55, .3, slope)); c = mix(c, vec3(.78, .82, .88), s) }
-  // Meadow and forest tone read as soft patches from a distance.
-  c = c.mul(N1.r.mul(.55).add(.72)).mul(N2.g.mul(.25).add(.88)); m.colorNode = vec4(c, 1); m.roughnessNode = max(r, .72)
-  const nw = normalize(normalWorld.add(vec3(n.x, 0, n.y.negate()).mul(.75))); m.normalNode = transformNormalToView(nw); m.envMapIntensity = 1; return m
+  c = c.mul(N1.r.mul(.5).add(.74)).mul(N0.r.mul(.5).add(.75)).mul(N2.g.mul(.25).add(.88))
+  // Snow lies on ledges and fills gullies; steep faces stay bare rock.
+  if (b.snow || cond.cover) {
+    const low = cond.cover ? 1 : 0, line = b.snow || 160, alt = low ? float(1) : smoothstep(line - 50, line + 70, p.y.add(N1.r.sub(.5).mul(130))), hold = smoothstep(.36, .2, slope.add(N2.g.sub(.5).mul(.2)).add(N1.g.sub(.5).mul(.12)).sub(flow.mul(.1))), k = alt.mul(hold), G1 = texture(nt, p.xz.mul(1.7)), sc = vec3(.8).mul(mix(1, G1.r.mul(.16).add(.92), near)), sn = vec2(G1.g, G1.b).sub(.5).mul(.5).add(N3.rb.sub(.5).mul(.5))
+    const drift = texture(nt, p.xz.mul(vec2(.021, .055))).r; c = mix(c, sc.mul(mix(vec3(.8, .87, .98), vec3(.98, .98, .97), drift.mul(.7).add(N1.b.mul(.3)))), k); n = mix(n, sn.mul(near).add(vec2(drift.sub(.5).mul(.3), N2.r.sub(.5).mul(.2))), k); r = mix(r, .74, k)
+  }
+  m.colorNode = vec4(c, 1); m.roughnessNode = max(r, .7); m.userData.dry = true
+  const nw = normalize(normalWorld.add(vec3(n.x, 0, n.y.negate()).mul(.75))); m.normalNode = transformNormalToView(nw); return m
 }
 function sea(ter, sky, R) {
   const nt = noiseTexture(), g = new THREE.CircleGeometry(4200, 64); g.rotateX(-Math.PI / 2); const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: .08 }), p = positionWorld, dist = length(cameraPosition.sub(p))

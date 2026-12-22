@@ -24,8 +24,8 @@ function treeGeometry(meta, buf) {
   // three still wants a position attribute for draw counts and bounds.
   for (const x of [g, w]) { x.setAttribute('position', x.attributes.pos4); x.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6) } return { g, w }
 }
-export async function buildPlants(scene, ter, tier, blocked = () => false) {
-  const t = ter.track, f = FLORA[t.district.key], meta = await json('trees/trees.json'), kinds = [...f.mix, ...f.bush].map(k => k[0]), group = new THREE.Group(), rnd = random(500 + t.id), o = {}
+export async function buildPlants(scene, ter, tier, blocked = () => false, season = 'summer') {
+  const t = ter.track, f0 = FLORA[t.district.key], f = season === 'winter' ? { ...f0, mix: [['firA', .55], ['firB', .45]], tint: [.85, .95, .95] } : f0, meta = await json('trees/trees.json'), kinds = [...f.mix, ...f.bush].map(k => k[0]), group = new THREE.Group(), rnd = random(500 + t.id), o = {}
   const lists = Object.fromEntries(kinds.map(k => [k, []])), pick = m => { let r = rnd(); for (const [k, w] of m) if ((r -= w) <= 0) return k; return m[0][0] }, city = t.district.key === 'city'
   const place = (k, x, z, s, sink = .08) => { const y = ter.height(x, z); if (ter.b.sea && y < 1.6) return; const e = 1.2, sl = Math.hypot(ter.height(x + e, z) - ter.height(x - e, z), ter.height(x, z + e) - ter.height(x, z - e)) / (2 * e); if (sl > .85) return; lists[k].push([x, y - sink * s, z, s, rnd() * 6.283, .86 + rnd() * .28]) }
   // Forest in noise-shaped stands, thicker beside the road so it encloses the drive.
@@ -36,9 +36,10 @@ export async function buildPlants(scene, ter, tier, blocked = () => false) {
     place(pick(f.mix), x, z, .72 + rnd() ** 1.6 * .62)
   }
   for (let k = 0; k < t.count; k += 3) for (const side of [-1, 1]) { if (rnd() < .3 * Math.min(1.2, f.density + .2) && !city) { const l = side * (t.half + 4.6 + rnd() * 5), p = t.point(k * t.step, l); if (!blocked(p.px, p.pz, Math.abs(l) - t.half)) place(pick(f.bush), p.px, p.pz, .5 + rnd() * .7) } }
-  const near = [], stats = {}, tint = vec3(...f.tint)
+  for (const [x, z, sc] of t.trees || []) { const y = ter.height(x, z); lists[f.mix[0][0]].push([x, y, z, sc, rnd() * 6.283, .86 + rnd() * .28]) }
+  const near = [], stats = {}, leafTint = k => { const leafy = !/fir|bush/.test(k); return vec3(...(season === 'autumn' && leafy ? { broad: [2.5, .95, .3], oakA: [2.3, 1.25, .35], oakB: [2, .7, .3] }[k] : season === 'spring' && k === 'broad' ? [2.6, 1.55, 2.1] : season === 'spring' ? [1.1, 1.18, .8] : f.tint)) }
   await Promise.all(kinds.map(async k => {
-    const L = lists[k], M = meta[k]; stats[k] = L.length; if (!L.length) return
+    const L = lists[k], M = meta[k], tint = leafTint(k); stats[k] = L.length; if (!L.length) return
     const [buf, leaf, far, bark] = await Promise.all([binary(`trees/${k}.bin`), load(`trees/${k}-leaf.webp`, { srgb: true, repeat: false }), load(`trees/${k}-far.webp`, { srgb: true, repeat: false }), load(`trees/${k}-bark.webp`, { srgb: true })]), bush = k.startsWith('bush'), reach = bush ? tier.near * .7 : tier.near, { g, w } = treeGeometry(M, buf), cap = Math.min(L.length, bush ? 260 : 150)
     const A = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); A.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage)
     const parts = [[g, true], [w, false]].map(([geo, leaves]) => {
@@ -47,9 +48,9 @@ export async function buildPlants(scene, ter, tier, blocked = () => false) {
       const mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: .8, side: leaves ? THREE.DoubleSide : THREE.FrontSide }), local = P.xyz.mul(M.scale).mul(a.w), ph = a.x.add(a.z).mul(.21), lean = sin(time.mul(1.1).add(ph)).mul(.6).add(sin(time.mul(2.3).add(ph.mul(3))).mul(.4)).mul(local.y.mul(local.y)).mul(.00035).mul(wind), fl = leaves ? sin(time.mul(5.5).add(local.x.add(local.z).mul(2.7)).add(ph)).mul(P.w).mul(.028).mul(wind) : float(0)
       mat.positionNode = still(rot(local).add(a.xyz).add(vec3(lean.add(fl), fl.mul(.6), lean.mul(.6))))
       const nn = varying(normalize(rot(N.xyz))), ao = varying(N.w), v = varying(length(a.xz.sub(eye.xz))), fade = smoothstep(reach - 12, reach - 1, v)
-      if (leaves) { const tx = texture(leaf, uv()); mat.maskNode = tx.a.greaterThan(.42).and(dither().greaterThan(fade)); const al = tx.rgb.mul(tint).mul(varying(b.y)); mat.colorNode = vec4(al.mul(ao.mul(.75).add(.32)), 1); mat.normalNode = transformNormalToView(nn); mat.emissiveNode = through(al, .3).mul(ao); mat.roughnessNode = float(.72); }
-      else { mat.maskNode = dither().greaterThan(fade); mat.colorNode = vec4(texture(bark, uv()).rgb.mul(ao.mul(.7).add(.3)).mul(.9), 1); mat.normalNode = transformNormalToView(nn) }
-      const m = new THREE.Mesh(ig, mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.userData.instanced = true; group.add(m); return ig
+      if (leaves) { const tx = texture(leaf, uv()); mat.maskNode = tx.a.greaterThan(.42).and(dither().greaterThan(fade)); const al = tx.rgb.mul(tint).mul(varying(b.y)); mat.colorNode = vec4(al.mul(ao.mul(.75).add(.32)), 1); mat.normalNode = transformNormalToView(nn); mat.emissiveNode = through(al, season === 'winter' ? .05 : .3).mul(ao); mat.roughnessNode = float(.72); mat.userData.snow = smoothstep(.25, .8, nn.y.add(ao.mul(.45)).sub(.2)).mul(.9); }
+      else { mat.userData.snow = float(0); mat.maskNode = dither().greaterThan(fade); mat.colorNode = vec4(texture(bark, uv()).rgb.mul(ao.mul(.7).add(.3)).mul(.9), 1); mat.normalNode = transformNormalToView(nn) }
+      mat.userData.plant = true; const m = new THREE.Mesh(ig, mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.userData.instanced = true; group.add(m); return ig
     })
     near.push({ L, A, B, cap, reach, parts })
     // Eight-view photographic cards everywhere else.
@@ -60,7 +61,7 @@ export async function buildPlants(scene, ter, tier, blocked = () => false) {
     const view = atan(to.x, to.y).sub(b.x).div(Math.PI / 4).add(16), vv = varying(view), pc = varying(vec2(P.x.mul(.5).add(.5), P.y.mul(.5))), fr = fract(vv), cellI = mod(floor(vv).add(step(dither().mul(.5).add(.25), fr)), 8), cu = vec2(mod(cellI, 4), float(1).sub(floor(cellI.div(4)))), st = cu.add(vec2(pc.x, pc.y).mul(.992).add(.004)).div(vec2(4, 2)), tx = texture(far, st), fd = smoothstep(reach - 12, reach - 1, varying(d))
     mat.maskNode = tx.a.greaterThan(.4).and(dither().lessThanEqual(fd)); const al = tx.rgb.mul(tint).mul(varying(b.y)), up = pc.y; mat.colorNode = vec4(al.mul(smoothstep(0, .55, up).mul(.5).add(.5)), 1); mat.emissiveNode = through(al, .2)
     const rr = varying(right), tt = varying(vec3(to.x, 0, to.y)), nx = pc.x.mul(2).sub(1); mat.normalNode = transformNormalToView(normalize(rr.mul(nx.mul(.9)).add(tt.mul(.55)).add(vec3(0, up.mul(.9).add(.15), 0))))
-    const m = new THREE.Mesh(q, mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; group.add(m)
+    mat.userData.plant = true; mat.userData.snow = smoothstep(.12, .3, tx.g.add(up.mul(.08))).mul(.75); const m = new THREE.Mesh(q, mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; group.add(m)
   }))
   scene.add(group); let lx = 1e9, lz = 1e9
   const update = cam => { eye.value.copy(cam); if ((cam.x - lx) ** 2 + (cam.z - lz) ** 2 < 16) return; lx = cam.x; lz = cam.z; for (const n of near) { const c = []; for (const e of n.L) { const d = (e[0] - lx) ** 2 + (e[2] - lz) ** 2; if (d < (n.reach + 5) ** 2) c.push([d, e]) } c.sort((a, b) => a[0] - b[0]); const k = Math.min(n.cap, c.length); for (let i = 0; i < k; i++) { const e = c[i][1]; n.A.array.set([e[0], e[1], e[2], e[3]], i * 4); n.B.array.set([e[4], e[5], 0, 0], i * 4) } n.A.needsUpdate = n.B.needsUpdate = true; n.parts.forEach(p => p.instanceCount = k) } }
@@ -68,7 +69,7 @@ export async function buildPlants(scene, ter, tier, blocked = () => false) {
 }
 // Real blades that wrap around the camera, standing on the baked height field.
 export function buildGrass(scene, ter, tier) {
-  const dens = ter.b.grass; if (!dens) return null
+  const dens = ter.b.grass; if (!dens || ter.track.district.key === 'city') return null
   const { t: ht, N, R } = heightTexture(ter), count = Math.round(tier.grass * Math.max(.5, dens)), far = tier.grassFar, side = Math.ceil(Math.sqrt(count)), span = far * 2, g = new THREE.InstancedBufferGeometry(), P = [], ix = [], rnd = random(8), dry = ter.track.district.key === 'canyon'
   for (let b = 0; b < 6; b++) { const a = rnd() * 6.28, x = (rnd() - .5) * .5, z = (rnd() - .5) * .5, h = .6 + rnd() * .55, l = .1 + rnd() * .3, k = P.length / 4; for (let i = 0; i < 3; i++) { const v = i / 3, w = .5 * (1 - v * .55); for (const e of [-1, 1]) P.push(x, z, a, v * h + e * w * 10 + (e > 0 ? 100 : 0)) } P.push(x, z, a, h); void l; ix.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5, k + 4, k + 5, k + 6) }
   // blade: base x/z, facing angle, then height and signed width kept apart
@@ -82,5 +83,5 @@ export function buildGrass(scene, ter, tier) {
   const ang = r3.mul(6.283), c = cos(ang), s = sin(ang), lp = vec3(positionGeometry.x.mul(wide), positionGeometry.y.mul(size), positionGeometry.z.mul(wide)), gust = texture(nt, vec2(wx, wz).mul(.013).add(time.mul(.045))).level(0).r.sub(.4).mul(wind).add(sin(time.mul(3.1).add(wx.mul(1.7))).mul(.05)), sway = e.x.mul(e.x).mul(gust).mul(size).mul(.55)
   m.positionNode = still(vec3(wx, hv.x.sub(.02), wz).add(vec3(lp.x.mul(c).sub(lp.z.mul(s)).mul(step(.02, size)).add(sway), lp.y, lp.x.mul(s).add(lp.z.mul(c)).mul(step(.02, size)).add(sway.mul(.6)))))
   const vv = varying(e.x), vr = varying(r1), vw = varying(wild), green = dry ? vec3(.3, .22, .1) : vec3(.085, .125, .028), gold = dry ? vec3(.4, .29, .14) : vec3(.24, .2, .085), al = mix(green, gold, saturate(vw.mul(.65).add(vr.sub(.5).mul(.7)))).mul(vr.mul(.5).add(.75))
-  m.colorNode = vec4(al.mul(mix(.3, 1.15, vv)), 1); m.emissiveNode = through(al, .5).mul(vv); m.normalNode = transformNormalToView(normalize(vec3(sin(e.z.add(ang)).mul(.35), 1, cos(e.z.add(ang)).mul(.35)))); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.castShadow = false; scene.add(o); return o
+  m.colorNode = vec4(al.mul(mix(.3, 1.15, vv)), 1); m.emissiveNode = through(al, .5).mul(vv); m.normalNode = transformNormalToView(normalize(vec3(sin(e.z.add(ang)).mul(.35), 1, cos(e.z.add(ang)).mul(.35)))); m.userData.plant = true; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.castShadow = false; scene.add(o); return o
 }
