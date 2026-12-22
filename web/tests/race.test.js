@@ -29,3 +29,4 @@ test('a wreck has a speed from the very first frame, before it is stepped', asyn
 test('a car that has run wide drives itself back on to the road', () => {
   const t = new Track(13), r = new Race(t, null, [cars[7]], { mode: 'free', start: 212 }), d = r.me.d; d.place(212, t.half + 2); run(r, 6, race => race.drive(race.me, 1 / 60)); assert.ok(d.speed > 10 && Math.abs(d.lat) < t.half, `speed ${d.speed}, lateral ${d.lat}`)
 })
+test('driving through a notebook chip collects it once and refills nitro', () => { let hits = 0; const t = new Track(1), r = new Race(t, null, field(0), { mode: 'sprint', on: e => { if (e === 'chip') hits++ } }); run(r, 4); assert.equal(r.chips.length, 12); const p = r.chips[0], d = r.me.d; d.place(p.s, (0 % 3 - 1) * t.half * .5); d.nitro = .2; run(r, .1); assert.equal(hits, 1); assert.ok(d.nitro > .4); run(r, .5); assert.equal(r.got, 1); assert.equal(new Race(t, null, field(0), { mode: 'free' }).chips.length, 0) })

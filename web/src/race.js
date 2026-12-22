@@ -11,10 +11,13 @@ export const WRECK_WALL = 15, WRECK_CAR = 15, LIFT = 2.8
 export class Race {
   // cars: specs, player first. on(event, data) reports crashes, laps, finishes and countdown ticks.
   constructor(track, ter, cars, { mode = 'circuit', laps, on = () => {}, seed = 7, start } = {}) {
-    const M = MODES[mode]; Object.assign(this, { track, mode, on, laps: laps ?? M.laps, time: 0, clock: -3.6, state: 'grid', score: 0, chain: 0, multi: 1, hold: 0, knocked: 0, nextOut: 20, slow: 0 }); const r = random(seed + track.id * 13), n = cars.length
+    const M = MODES[mode]; Object.assign(this, { track, mode, on, laps: laps ?? M.laps, time: 0, clock: -3.6, state: 'grid', score: 0, chain: 0, multi: 1, hold: 0, knocked: 0, nextOut: 20, slow: 0, got: 0 }); this.chips = mode === 'free' ? [] : this.scatter(); const r = random(seed + track.id * 13), n = cars.length
     this.cars = cars.map((spec, i) => { const d = new Driver(track, ter, spec), slot = i ? i - 1 : n - 1, L = track.length; d.place(start != null ? start : ((L - 9 - slot * 8.5) % L + L) % L, start != null ? 2.4 : slot % 2 ? 2.6 : -2.6); return { d, spec, i, player: !i, name: i ? NAMES[(i * 5 + track.id * 3) % 12] : 'You', lap: 0, best: 0, lapAt: 0, last: 0, done: 0, out: false, wreck: null, ghost: 0, line: (r() - .5) * track.half, want: 0, skill: .93 + r() * .09, react: r() * .35, stuck: 0, place: i + 1 } })
     if (mode === 'free') { this.state = 'race'; this.clock = 0 } this.me = this.cars[0]; this.rank()
   }
+  // Twelve memory chips from the father's notebook, spread over a lap; each one also refills nitro.
+  scatter() { const t = this.track, L = t.length; return Array.from({ length: 12 }, (_, i) => { const s = (L * (i + 1) / 13 + 30) % L, p = t.point(s, (i % 3 - 1) * t.half * .5); return { s, x: p.px, y: p.py, z: p.pz, got: false } }) }
+  collect() { const c = this.me, d = c.d; if (c.wreck || c.done) return; for (const p of this.chips) if (!p.got && (p.x - d.x) ** 2 + (p.z - d.z) ** 2 < 6.8) { p.got = true; this.got++; d.nitro = Math.min(1, d.nitro + .22); this.on('chip', { p, n: this.got }) } }
   limit = (s, lat) => { const t = this.track; return t.limit ? t.limit[lat > 0 ? 1 : 0][Math.floor(s / t.step) % t.count] : t.half + 1 }
   // Corner speed from grip, looking ahead far enough to brake.
   pace(c) { const t = this.track, d = c.d, grip = 16.2 * d.grip * c.skill, o = {}; let v = 200; for (let a = 0; a < 130; a += 8) { const k = Math.abs(t.frame(d.s + a, o).curve), top = Math.sqrt(grip / Math.max(k, 1e-4)); v = Math.min(v, Math.sqrt(top * top + 2 * 15 * a)) } return v }
@@ -44,7 +47,7 @@ export class Race {
       if (go && !c.player && !c.done) { c.stuck = d.speed < 4 ? c.stuck + dt : 0; if (c.stuck > 2.5) this.reset(c) }
       const lap = Math.floor(d.progress / this.track.length); if (go && lap > c.lap) { c.lap = lap; const t = this.clock - c.lapAt; c.lapAt = this.clock; c.last = t; if (!c.best || t < c.best) c.best = t; this.on('lap', { c, lap, t }); if (lap >= this.laps) this.finish(c) }
     }
-    this.touch(dt); this.rank(); if (this.state === 'race') this.skills(dt)
+    this.touch(dt); this.rank(); if (this.state === 'race') { this.skills(dt); this.collect() }
     if (this.mode === 'elimination' && this.state === 'race' && this.clock > this.nextOut) { this.nextOut += 20; const live = this.cars.filter(c => !c.out && !c.done); const l = live.sort((a, b) => b.place - a.place)[0]; if (l) { l.out = !l.player; this.on('out', { c: l }); if (l.player) this.finish(l, true) } const left = this.cars.filter(c => !c.out); if (left.length === 1 && !this.me.done) this.finish(this.me) }
   }
   // Two circles a car: enough for side swipes, nudges and spins.

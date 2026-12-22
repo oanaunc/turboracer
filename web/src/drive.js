@@ -9,7 +9,7 @@ export class Driver {
     this.steer += (input.steer - this.steer) * Math.min(1, dt * (Math.abs(input.steer) > Math.abs(this.steer) ? 5.5 : 9)); this.boost = !!input.nitro && this.nitro > .02 && vf > 8; this.nitro = clamp(this.nitro + (this.boost ? -dt * .24 : dt * .035 + (this.drift ? dt * .1 : 0)), 0, 1)
     this.offroad = Math.abs(this.lat) > t.half + .4; const mu = (this.offroad ? .58 : 1) * this.grip
     // Longitudinal: strong launch that tapers with speed, drag balances at top speed.
-    const pull = 13.5 * (1 - .62 * Math.min(1, sp / top)) * (this.boost ? 1.55 : 1), drag = 13.5 * .38 / (top * top); let a = input.gas * pull - vf * Math.abs(vf) * drag - Math.sign(vf) * (this.offroad ? 3.2 : .35) - t.frame(this.s, this.f).grade * 5 * Math.sign(sin * this.f.tx + cos * this.f.tz)
+    const pull = 13.5 * (this.spec.pull || 1) * (1 - .62 * Math.min(1, sp / top)) * (this.boost ? 1.55 : 1), drag = 13.5 * .38 / (top * top); let a = input.gas * pull - vf * Math.abs(vf) * drag - Math.sign(vf) * (this.offroad ? 3.2 : .35) - t.frame(this.s, this.f).grade * 5 * Math.sign(sin * this.f.tx + cos * this.f.tz)
     if (input.brake) a += vf > .5 ? -24 * mu * input.brake : -6 * input.brake * (vf > -9 ? 1 : 0); if (input.hand) a -= Math.sign(vf) * 5.5; vf += a * dt; if (!input.gas && !input.brake && Math.abs(vf) < .25) vf = 0
     // Lateral: yaw follows steering; tyres bleed sideways speed unless the car is held in a slide.
     const wantDrift = (input.hand && sp > 14) || (this.drift && Math.abs(this.steer) > .25 && sp > 13 && input.gas > .2); this.drift = wantDrift
