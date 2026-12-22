@@ -8,7 +8,7 @@ import { noiseTexture } from './noise.js'
 import { tier } from './tier.js'
 export function shadows(sky, camera, renderer) {
   const l = sky.light, s = l.shadow; l.position.copy(sky.sunDir).multiplyScalar(400); s.mapSize.set(tier.shadow, tier.shadow); s.camera.near = 1; s.camera.far = 1400; s.bias = -.00012; s.normalBias = .045; s.radius = 1.6; s.intensity = 1
-  const csm = new CSMShadowNode(l, { cascades: tier.cascades, maxFar: tier.shadowFar, mode: 'custom', lightMargin: 320, customSplitsCallback: (n, near, far, out) => { const f = n === 2 ? [.18] : n === 3 ? [.07, .3] : [.045, .14, .42]; f.forEach(v => out.push(v)); out.push(1) } }); csm.fade = true; csm._init({ camera, renderer }); s.shadowNode = csm; return csm
+  const csm = new CSMShadowNode(l, { cascades: tier.cascades, maxFar: tier.shadowFar, mode: 'custom', lightMargin: 320, customSplitsCallback: (n, near, far, out) => { const f = n === 1 ? [] : n === 2 ? [.18] : n === 3 ? [.07, .3] : [.045, .14, .42]; f.forEach(v => out.push(v)); out.push(1) } }); csm.fade = true; csm._init({ camera, renderer }); s.shadowNode = csm; return csm
 }
 // Scene -> ambient occlusion -> aerial haze -> temporal upscaling -> motion blur -> lens and film.
 export function createPipeline(renderer, scene, camera, cond = {}, map = null) {
