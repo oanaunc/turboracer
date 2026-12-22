@@ -1,3 +1,4 @@
+import SEATS from './seats.json'
 import * as THREE from 'three/webgpu'
 import { attribute, max, texture, positionLocal, normalView, vec2, vec3, vec4, float, uniform, mix, smoothstep, positionGeometry, normalize, step, varying, fract, floor, dot, positionViewDirection, pow, saturate, uv, transformNormalToView } from 'three/tsl'
 import { tier } from '../gfx/tier.js'
@@ -5,10 +6,10 @@ import { model } from '../gfx/assets.js'
 import { noiseTexture } from '../gfx/noise.js'
 import { join } from './join.js'
 // Swap a body by changing one entry here; every file uses the same nodes and material names.
-export const BODIES = { MuscleGT: 'muscle', SportsCoupe: 'coupe', ConceptGT: 'gt', Roadster: 'coupe', Hyper: 'gt', RivalPickup: 'pickup', LuxurySedan: 'sedan', Type4: 'type4', Trial: 'trial', Curve: 'curve', Retro: 'retro', Ruby: 'ruby', Copper: 'copper', Dusk: 'dusk' }
+export const BODIES = { MuscleGT: 'muscle', SportsCoupe: 'coupe', ConceptGT: 'gt', Roadster: 'coupe', Hyper: 'gt', RivalPickup: 'pickup', LuxurySedan: 'sedan', Type4: 'type4', Trial: 'trial', Curve: 'curve', Retro: 'retro', Ruby: 'ruby', Copper: 'copper', Dusk: 'dusk', Aurora: 'aurora' }
 // Bodies that arrive textured. Store builds use a car's `safe` body while its shape is still too close to a real one.
-const TEXTURED = new Set(['trial', 'curve', 'retro', 'ruby', 'copper', 'dusk']), STORE = !!import.meta.env?.VITE_STORE
-const PLACE = { type4: 'cars', dusk: 'cars' }
+const TEXTURED = new Set(['trial', 'curve', 'retro', 'ruby', 'copper', 'dusk', 'aurora']), STORE = !!import.meta.env?.VITE_STORE
+const PLACE = { type4: 'cars', dusk: 'cars', aurora: 'cars' }
 const P = o => new THREE.MeshPhysicalNodeMaterial(o)
 const shared = {}
 // A soft light from above and behind the camera that only the cars feel; set once per track.
@@ -46,7 +47,8 @@ function lamp() { const m = P({ color: 0xbfc4cc, roughness: .1, clearcoat: 1 }),
 const cells = q => { const f = fract(q.mul(70)).sub(.5), d = f.length(); return smoothstep(.48, .12, d).mul(1.5).add(.22) }
 function rear(size) { const m = P({ color: 0x3a0203, roughness: .08, clearcoat: 1, clearcoatRoughness: .02 }), k = uniform(.55), face = saturate(dot(normalView, positionViewDirection)); m.emissiveNode = vec3(1, .035, .02).mul(k).mul(cells(positionGeometry.xy.mul(size))).mul(face.mul(.6).add(.4)); m.userData = { level: k }; return m }
 // A festival number plate, set into whichever part of the tail is flattest.
-const PLATES = ['AF 247', 'LX 019', 'RF 308', 'GT 552', 'VN 731', 'KM 164', 'SO 905', 'NC 486'], plates = {}, seats = {}, HEIGHT = { coupe: .47, retro: .42, ruby: .43, pickup: .66, dusk: .66 }
+export const seats = { ...SEATS }
+const PLATES = ['AF 247', 'LX 019', 'RF 308', 'GT 552', 'VN 731', 'KM 164', 'SO 905', 'NC 486'], plates = {}; const HEIGHT = { coupe: .47, retro: .42, ruby: .43, pickup: .66, dusk: .66, aurora: .63 }
 function plateMaterial(n) {
   if (plates[n]) return plates[n]; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 128; g.fillStyle = '#a9aba6'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#23262a'; g.lineWidth = 5; g.beginPath(); g.roundRect(7, 7, 498, 114, 14); g.stroke(); g.fillStyle = '#1b3f9c'; g.fillRect(10, 10, 50, 108); g.fillStyle = '#ffd21f'; g.font = 'italic 800 40px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('A', 35, 88); g.fillStyle = '#15181b'; g.font = '800 104px "Barlow Condensed", sans-serif'; g.fillText(PLATES[n], 285, 70); for (const x of [78, 492]) { g.beginPath(); g.arc(x, 64, 5, 0, 7); g.fillStyle = '#7c8085'; g.fill() }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = plates[n] = P({ map: t, roughness: .38, metalness: .1, clearcoat: .35 }); return m
@@ -69,11 +71,13 @@ function dress(o, own, make, seen) {
   o.material = m; seen.set(n, m)
 }
 export const reflective = new Set()
+// A copy of a loaded material that the night light, rain and blur can work on.
+export function asNode(src) { if (src.isNodeMaterial) return src.clone(); const m = new (src.isMeshPhysicalMaterial ? THREE.MeshPhysicalNodeMaterial : THREE.MeshStandardNodeMaterial)(); for (const k in src) if (!['uuid', 'type', 'id', 'version'].includes(k) && !k.startsWith('_') && typeof src[k] !== 'function' && !/^is[A-Z]/.test(k)) m[k] = src[k]; m.userData = {}; return m }
 export function setReflections(tex) { for (const m of reflective) if (m.envMap !== tex) { const first = !m.envMap; m.envMap = tex; if (first) m.needsUpdate = true } }
 // How many metres one unit of the painted mesh's own coordinates covers.
 function span(root) { let k = 1; root.updateMatrixWorld(true); root.traverse(o => { if (o.isMesh && /^(car)?paint/i.test(o.material.name)) k = o.matrixWorld.getMaxScaleOnAxis() }); return k }
 export async function createCar(def, { lod = false, color, finish, flip, scarred = false, plate = true } = {}) {
-  const body = BODIES[def.safe || def.design] || 'coupe', level = tier.name === 'low' && lod !== 'show' ? lod ? 4 : 3 : Math.min(2, (lod === 'far' ? 2 : lod && lod !== 'show' ? 1 : 0) + (tier.small ? 1 : 0)), src = await model(`${PLACE[body] || 'licensed'}/${body}${body === 'trial' ? (lod && lod !== 'show' ? '-lod' : '') : ['', '-lod', '-far', '-phone', '-small'][level]}.glb`), root = src.scene.clone(true), size = span(root), group = new THREE.Group(), S = common(), own = { paint: paint(color || def.color, finish || def.finish, scarred, color ? flip : def.flip, size, 1), tail: rear(size), head: lamp() }, wheels = {}; own.panel = P({ color: 0x0b0c0e, roughness: .22, metalness: .3, clearcoat: 1, clearcoatRoughness: .04 })
+  const body = BODIES[def.safe || def.design] || 'coupe', level = tier.name === 'low' && lod !== 'show' ? lod ? 4 : 3 : lod === 'light' ? 3 : Math.min(2, (lod === 'far' ? 2 : lod && lod !== 'show' ? 1 : 0) + (tier.small ? 1 : 0)), src = await model(`${PLACE[body] || 'licensed'}/${body}${body === 'trial' ? (lod && lod !== 'show' ? '-lod' : '') : ['', '-lod', '-far', '-phone', '-small'][level]}.glb`), root = src.scene.clone(true), size = span(root), group = new THREE.Group(), S = common(), own = { paint: paint(color || def.color, finish || def.finish, scarred, color ? flip : def.flip, size, 1), tail: rear(size), head: lamp() }, wheels = {}; own.panel = P({ color: 0x0b0c0e, roughness: .22, metalness: .3, clearcoat: 1, clearcoatRoughness: .04 })
   const ready = TEXTURED.has(body), seen = new Map(), make = size => paint(color || def.color, finish || def.finish, scarred, color ? flip : def.flip, size); root.updateMatrixWorld(true); root.traverse(o => { if (o.isMesh) o.userData.part = o.material.name.replace(/\.\d+$/, ''); if (ready && o.isMesh) { dress(o, own, make, seen); reflective.add(o.material); o.castShadow = o.receiveShadow = true; if (o.material.transparent) o.renderOrder = 2 } else if (o.isMesh) { const n = o.material.name.replace(/\.\d+$/, ''); o.material = own[n] || S[n] || S.trim; if (n === 'head') { const e = o.matrixWorld.elements; own.head.userData.row.value.set(e[2], e[6], e[10], e[14]) } reflective.add(o.material); o.castShadow = !['lens', 'glass'].includes(n); o.receiveShadow = true; if (n === 'glass') o.renderOrder = 2; if (n === 'lens') o.renderOrder = 3 } const w = /^wheel_?([FR][LR])/i.exec(o.name); if (w && !wheels[w[1]]) wheels[w[1]] = o })
   // The coupe's rear fins hang in open air in the source model: give them the tray they belong to.
   if (body === 'muscle') { const tray = new THREE.Mesh(new THREE.BoxGeometry(1.3, .07, .55).translate(0, .3, -1.78), S.trim); tray.castShadow = true; root.add(tray) }

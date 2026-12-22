@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu'
 import { Fn, texture, attribute, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, saturate, cameraPosition, length, abs, max, normalize, transformNormalToView, cameraViewMatrix, time, uniform, dot, pow, sin, floor, fract, dFdx, dFdy } from 'three/tsl'
 import { fbm, ridge, noise, noiseTexture } from '../gfx/noise.js'
-import { material, once, base } from '../gfx/assets.js'
+import { material, once, base, unzip } from '../gfx/assets.js'
 import { random } from '../track.js'
+import { tier } from '../gfx/tier.js'
 const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 export const BIOME = {
   coast: { hills: 13, freq: .0052, peaks: 210, range: ['hills1', 'hills2', 'hills3'], sea: true, ground: ['sparse_grass', 'withered_grass', 'gravelly_sand', 'cliff_side'], tint: [[1.75, 1.95, 1.25], [.72, .74, .5], [1.05, 1.02, 1], [.85, .95, 1.05]], grass: 1 },
@@ -11,13 +12,14 @@ export const BIOME = {
   summit: { hills: 34, freq: .0058, peaks: 640, range: ['alpine1', 'alpine2', 'alpine3'], snow: 230, ground: ['sparse_grass', 'forrest_ground_01', 'gravelly_sand', 'aerial_rocks_02'], tint: [[1.5, 1.75, 1.2], [.72, .8, .58], [.85, .85, .88], [.95, .98, 1.08]], grass: 1 }
 }
 // River-eroded ranges from tools/mountains.c: height plus drainage, turned to a new angle on every circuit.
+// The city at night only shows a far skyline of them, and phones a small picture: both load a half-size grid and smooth it back up.
 const N0 = 1024, CELL = 5
-const range = name => once('range' + name, async () => {
-  const z = new Uint8Array(await (await fetch(`${base}ranges/${name}.bin`)).arrayBuffer()), b = z[0] === 31 && z[1] === 139 ? new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : z, h = new Float32Array(N0 * N0)
-  for (let j = 0; j < N0; j++) { let v = 0; for (let i = 0; i < N0; i++) { const k = j * N0 + i; v = (v + b[k] + (b[k + N0 * N0] << 8)) & 65535; h[k] = (v & 8191) / 8191 } } return { h, flow: b.subarray(2 * N0 * N0) }
-})
+const unpack = (b, n) => { const h = new Float32Array(n * n); for (let j = 0; j < n; j++) { let v = 0; for (let i = 0; i < n; i++) { const k = j * n + i; v = (v + b[k] + (b[k + n * n] << 8)) & 65535; h[k] = (v & 8191) / 8191 } } return { h, flow: b.subarray(2 * n * n) } }
+const double = (a, n, out) => { const at = (x, y) => a[Math.min(n - 1, Math.max(0, y)) * n + Math.min(n - 1, Math.max(0, x))], W = [[0, 1, 0, 0], [-.0625, .5625, .5625, -.0625]], tmp = new Float32Array(n * 2 * n); for (let j = 0; j < n; j++) for (let i = 0; i < n * 2; i++) { const w = W[i & 1], x = i >> 1; tmp[j * n * 2 + i] = w[0] * at(x - 1, j) + w[1] * at(x, j) + w[2] * at(x + 1, j) + w[3] * at(x + 2, j) }; for (let j = 0; j < n * 2; j++) { const w = W[j & 1], y = j >> 1; for (let i = 0; i < n * 2; i++) { let v = 0; for (let k = 0; k < 4; k++) v += w[k] * tmp[Math.min(n - 1, Math.max(0, y - 1 + k)) * n * 2 + i]; out[j * n * 2 + i] = v } } return out }
+const half = async name => { const { h, flow } = unpack(new Uint8Array(await unzip(await (await fetch(`${base}ranges/${name}-half.bin`)).arrayBuffer())), N0 / 2); return { h: double(h, N0 / 2, new Float32Array(N0 * N0)), flow: double(flow, N0 / 2, new Uint8ClampedArray(N0 * N0)) } }
+const range = (name, light) => once('range' + name, async () => light ? half(name) : unpack(new Uint8Array(await unzip(await (await fetch(`${base}ranges/${name}.bin`)).arrayBuffer())), N0))
 export class Terrain {
-  async load() { const id = this.track.id, r = random(77 + id), a = r() * 6.283; this.range = await range(this.b.range[(id >> 2) % this.b.range.length]); this.turn = [Math.cos(a), Math.sin(a), r() < .5 ? -1 : 1]; this.fit = 720 / (this.track.radius + 70); return this }
+  async load() { const id = this.track.id, r = random(77 + id), a = r() * 6.283; this.range = await range(this.b.range[(id >> 2) % this.b.range.length], tier.small || this.track.district.key === 'city'); this.turn = [Math.cos(a), Math.sin(a), r() < .5 ? -1 : 1]; this.fit = 720 / (this.track.radius + 70); return this }
   sample(a, x, z) { const [c, s, m] = this.turn, f = this.fit / CELL, u = (x * c + z * s) * f * m + N0 / 2, v = (z * c - x * s) * f + N0 / 2; if (u < 1 || v < 1 || u > N0 - 2.01 || v > N0 - 2.01) return 0; const i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, k = j * N0 + i; return (a[k] * (1 - p) + a[k + 1] * p) * (1 - q) + (a[k + N0] * (1 - p) + a[k + N0 + 1] * p) * q }
   constructor(track) {
     this.track = track; this.b = BIOME[track.district.key]; this.reach = track.radius + 260

@@ -1,3 +1,4 @@
+import { sharpen } from './gfx/assets.js'
 import * as THREE from 'three/webgpu'
 import { cars, STARTER } from './data.js'
 import { createPipeline } from './gfx/pipeline.js'
@@ -24,7 +25,7 @@ export async function showroom({ ui, sound }) {
     const span = 2 * Math.tan(fov * Math.PI / 360) * R, side = wide ? span * camera.aspect * (shop ? .1 : .2) : 0, yaw = shop ? angle : 0, s = Math.sin(yaw), c = Math.cos(yaw), y = span * (wide ? .25 : .06); camera.position.set(s * R - c * side, shop ? 1.4 : 1.15, c * R + s * side); look.set(-c * side, y, s * side); camera.lookAt(look); spin.value = shop ? .72 : angle; if (car) car.group.rotation.y = spin.value; room.turn?.(spin.value)
     room.pipe.u.fade.value = fade; room.pipe.render()
   })
-  window.game = { renderer, camera, rooms, get room() { return room }, get car() { return car }, menu }; window.ready = true
+  window.game = { renderer, camera, rooms, get room() { return room }, get car() { return car }, menu }; window.ready = true; sharpen()
   // While the player browses, quietly bring the selected track into the browser cache.
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1200)); let done = -1; setInterval(() => { if (done !== save.track) { done = save.track; idle(async () => { const { filesFor } = await import('./files.js'); const list = await filesFor(save.track); for (const f of list) { if (done !== save.track) return; await fetch(f, { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => {}) } }) } }, 1500)
 }

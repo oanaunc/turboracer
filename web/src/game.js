@@ -1,7 +1,8 @@
+import { sharpen } from './gfx/assets.js'
 import * as THREE from 'three/webgpu'
 import { hideSmall } from './world/build.js'
 import { haptic } from './native.js'
-import { mix, positionGeometry, varying, vec4, vec3, smoothstep, mrt, uniform, float, time, sin, length, vec2 } from 'three/tsl'
+import { mix, positionGeometry, varying, vec4, vec3, smoothstep, mrt, uniform, float, time, sin, length, vec2, pow, abs, dot, normalView, positionViewDirection } from 'three/tsl'
 import { Track } from './track.js'
 import { cars, STARTER } from './data.js'
 import { tier, isTouch } from './gfx/tier.js'
@@ -15,7 +16,7 @@ import { CONDITIONS } from './conditions.js'
 import { bakeLights, weatherise, halos, precipitation } from './world/weather.js'
 import { createProbe } from './gfx/probe.js'
 import { buildScenes } from './world/scenes.js'
-import { createCar, setReflections, FILL } from './world/cars.js'
+import { createCar, setReflections, FILL, reflective, asNode } from './world/cars.js'
 import { Race, MODES } from './race.js'
 import { turn } from './wreck.js'
 import { Damage } from './damage.js'
@@ -36,14 +37,14 @@ export async function play({ q, ui, sound, id }) {
   // Rivals drive cars near the player's class, each in its own colour.
   const pick = cars.filter(c => !c.trial && c.id !== mine).sort((a, b) => Math.abs(a.speed - def.speed) - Math.abs(b.speed - def.speed)).slice(0, 7), n = Math.min(tier.rivals, M.rivals), field = open ? [def, ...['#d8dde2', '#0c6fd1', '#f2a900'].slice(0, n).map((c, i) => ({ ...cars[STARTER], tone: c, speed: def.speed * (.7 + i * .025), handling: def.handling * .75 }))] : [q.has('car') ? def : tuned(def), ...Array.from({ length: n }, (_, i) => ({ ...pick[(i * 3 + id) % 7], speed: def.speed * (.96 + (i * 5 % 7) * .011), handling: def.handling * (.97 + (i * 3 % 5) * .015) }))], paint = open || q.has('car') ? 0 : save.paint[mine] || 0, tones = ['#d8dde2', '#d61f2c', '#0c6fd1', '#f2a900', '#13805a', '#25282d', '#e8590c', '#7a2cc9', '#9ab8c4', '#b0124a']
   { const f = cond.fog || [1, 1, 1], m = Math.max(...f), k = .16 * cond.fill; FILL.value.set(...f.map(v => (.55 + .45 * v / m) * k)) }
-  const carsReady = Promise.all(field.map((s, i) => createCar(s, i ? { lod: true, color: s.tone || tones[(i * 3 + id) % 10] } : { scarred: true, color: PAINTS[paint][1], finish: PAINTS[paint][1] ? PAINTS[paint][2] : undefined, flip: PAINTS[paint][3] })))
+  const carsReady = Promise.all(field.map((s, i) => createCar(s, i ? { lod: open ? 'light' : true, color: s.tone || tones[(i * 3 + id) % 10] } : { scarred: true, color: PAINTS[paint][1], finish: PAINTS[paint][1] ? PAINTS[paint][2] : undefined, flip: PAINTS[paint][3] })))
   await Promise.all([buildTerrain(scene, ter, sky, tier, cond), buildRoad(scene, track, { wet: cond.wet, rain: cond.rain, cover: cond.cover })]); mark('ground+road'); const city = track.district.key === 'city' ? await (await import('./world/city.js')).buildCity(scene, ter, tier, cond) : null; mark('city'); await buildRoadside(scene, ter, { city, night: sky.night, cond }); mark('roadside'); const built = city ? null : buildScenes(scene, ter, cond); const plants = await buildPlants(scene, ter, tier, city?.blocked || built, cond.season, cond.trees), grass = cond.cover ? null : buildGrass(scene, ter, tier)
   const lights = track.lights || [], map = cond.lamps && lights.length ? bakeLights(ter, lights.map(l => [l[0], l[1], l[2] * cond.lamps, l[3] * cond.lamps, l[4] * cond.lamps, ...l.slice(5)])) : null; weatherise(scene, cond, map); halos(scene, lights, cond.lamps * (.12 + Math.min(.3, cond.density * 60))); const falling = precipitation(scene, cond, tier, map); if (falling) falling.tint.copy(sky.fogColor.value).multiplyScalar(cond.lamps > .8 ? 5 : 1.3).addScalar(.02)
   mark('world'); let hud = null, replay = null, shake = 0, state = 'race', cam = 0, press = null; const spec = {}, models = await carsReady, race = new Race(track, ter, field, { mode: MODES[mode] ? mode : 'free', laps: q.has('laps') ? +q.get('laps') : undefined, start: mode === 'free' || open ? +(q.get('s') || (open ? 1000 : 40)) : undefined, on: (e, d) => events[e]?.(d) }), me = race.me.d, car = models[0], floor = d => d.y; void spec
   // Lamps that throw light: beams you can see when the air is thick, and flames under boost.
-  const beamM = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), bz = varying(positionGeometry.z), air = clamp((cond.density - .0008) * 32, 0, .14) * cond.lamps; beamM.colorNode = vec4(vec3(1, .93, .8), 1); beamM.opacityNode = smoothstep(17, 0, bz).pow(2).mul(smoothstep(0, .6, bz)).mul(air); beamM.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) }); const beamG = new THREE.ConeGeometry(2.6, 17, 20, 6, true).rotateX(-Math.PI / 2).translate(0, 0, 8.5)
+  const beamM = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), bz = varying(positionGeometry.z), air = clamp((cond.density - .0008) * 32, 0, .14) * cond.lamps; beamM.colorNode = vec4(vec3(1, .93, .8), 1); beamM.opacityNode = smoothstep(17, 0, bz).pow(2).mul(smoothstep(0, .6, bz)).mul(pow(abs(dot(normalView, positionViewDirection)), 1.6).mul(1.7)).mul(air); beamM.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) }); const beamG = new THREE.ConeGeometry(2.6, 17, 20, 6, true).rotateX(-Math.PI / 2).translate(0, 0, 8.5)
   // The player's own wheels stay with the car on screen: without this the motion blur wipes them away at speed.
-  { const still = mrt({ velocity: vec4(0) }), own = new Map(); for (const k in car.hubs) car.hubs[k].wheel.traverse(o => { if (!o.isMesh) return; if (!own.has(o.material)) { const m = o.material.clone(); m.mrtNode = still; own.set(o.material, m) } o.material = own.get(o.material) }) }
+  { const still = mrt({ velocity: vec4(0) }), own = new Map(); for (const k in car.hubs) car.hubs[k].wheel.traverse(o => { if (!o.isMesh) return; if (!own.has(o.material)) { const m = asNode(o.material); m.mrtNode = still; reflective.add(m); own.set(o.material, m) } o.material = own.get(o.material) }) }
   const heat = uniform(0), fireM = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), fz = varying(positionGeometry.z.negate()); fireM.colorNode = vec4(mix(vec3(.3, .55, 1.6), vec3(1.5, .5, .14), smoothstep(.3, .9, fz)).mul(mix(float(6), float(1.6), fz)), 1); fireM.opacityNode = smoothstep(.95, .05, fz).mul(sin(time.mul(71)).mul(.2).add(.8)).mul(heat); fireM.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) }); const fireG = new THREE.ConeGeometry(.06, 1, 14, 6, true).rotateX(-Math.PI / 2).translate(0, 0, -.5); void float
   const fill = uniform(sky.fogColor.value.clone().multiplyScalar(.1 + .34 * Math.min(1, cond.density / .0024)))
   race.cars.forEach((c, i) => { c.car = models[i]; weatherise(c.car.group, cond, map, { car: true, fill }); scene.add(c.car.group); if (cond.lamps > .3) { c.car.lights = true; if (air > .004) for (const e of [-.62, .62]) { const b = new THREE.Mesh(beamG, beamM); b.position.set(e, .66, c.car.box.max.z - .25); b.rotation.x = .035; b.renderOrder = 4; c.car.group.add(b) } } }); const flames = [-.42, .42].map(e => { const f = new THREE.Mesh(fireG, fireM); f.position.set(e, .34, car.box.min.z + .04); f.renderOrder = 4; car.group.add(f); return f })
@@ -91,5 +92,5 @@ export async function play({ q, ui, sound, id }) {
     csm.lights.forEach((l, i) => { l.shadow.autoUpdate = false; if (!i || !tier.small || n2.frames < 9 || n2.frames % 3 === i % 3) l.shadow.needsUpdate = true })
     V.pace(now); pipe.render(); if (first) { first = false; mark('first frame') } n2.frames++
   }
-  window.game = { marks, me, race, renderer, scene, camera, pipe, sky, track, ter, plants, car, n: n2, THREE, replay, fx, damage, events, V, aim, frame }; frame(performance.now()); renderer.setAnimationLoop(frame); window.ready = true; void press; void turn
+  window.game = { marks, me, race, renderer, scene, camera, pipe, sky, track, ter, plants, car, n: n2, THREE, replay, fx, damage, events, V, aim, frame }; frame(performance.now()); const drawn = () => renderer.backend.device?.queue.onSubmittedWorkDone(); await drawn(); last = performance.now() - 1; frame(performance.now()); await drawn(); mark('smooth'); last = performance.now(); renderer.setAnimationLoop(frame); window.ready = true; sharpen(); void press; void turn
 }
