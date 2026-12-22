@@ -6,7 +6,7 @@ export async function createSky(renderer, scene, cond) {
   const m = { ...cond, night: cond.lamps }, all = await json('skies/skies.json'), info = all[m.sky], [img, env] = await Promise.all([load(`skies/${m.sky}.webp`, { mip: false }), binary(`skies/${m.sky}.env`)])
   img.wrapT = THREE.ClampToEdgeWrapping
   // Sun azimuth follows the photograph; its height can be art directed.
-  const d = new THREE.Vector3(...info.dir); if (d.lengthSq() < .1) d.set(.6, .5, .5); const az = Math.atan2(d.z, d.x) + m.turn, el = m.elevation, sunDir = new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize()
+  const d = new THREE.Vector3(...info.dir); if (d.lengthSq() < .1) d.set(.6, .5, .5); const az = m.az ?? Math.atan2(d.z, d.x) + m.turn, el = m.elevation, sunDir = new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).normalize()
   // Reflection environment: photographed sky above, lit ground below.
   const W = 256, H = 128, src = new Float32Array(env), data = new Float32Array(W * H * 4), shift = Math.round(m.turn / (Math.PI * 2) * W), sunE = Math.max(5.2, Math.min(7, Math.max(...info.sun))) * m.sun, sky = [0, 0, 0]
   for (let i = 0; i < W * 40; i++) for (let j = 0; j < 3; j++) sky[j] += src[i * 3 + j] / (W * 40)
@@ -22,7 +22,7 @@ export async function createSky(renderer, scene, cond) {
   const top = info.top * (m.background ?? 1), turn = m.turn / (Math.PI * 2), uSun = uniform(sunDir), uFog = uniform(new THREE.Vector3(...m.fog)), uGlow = uniform(new THREE.Vector3(...m.glow))
   const skyColor = Fn(([dir]) => {
     const u = atan(dir.z, dir.x).div(PI.mul(2)).add(.5).sub(turn), v = acos(dir.y.clamp(-1, 1)).div(PI).div(info.h), c = img && texture(img, vec2(u, float(1).sub(v))).level(0).rgb
-    return pow(c, vec3(2.6)).mul(top)
+    return pow(c, vec3(2.6)).mul(top).mul(vec3(...(m.tint || [1, 1, 1])))
   })
   const mat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }), dir = normalize(positionWorld.sub(cameraPosition)), low = smoothstep(.0, .22, dir.y).oneMinus(), amb = uniform(new THREE.Vector3(...m.fog).multiplyScalar(info.median * 2.1 * (m.background ?? 1)))
   const sd = saturate(dot(dir, uSun)), disc = smoothstep(.99985, .99996, sd).mul(60 * Math.min(1, m.sun * .8))

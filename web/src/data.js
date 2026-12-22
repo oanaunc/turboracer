@@ -33,3 +33,5 @@ export const cars = [{"id": 0, "name": "SOLSTICE", "line": "An elegant grand tou
   {"id": 10, "name": "AURORA SPEEDSTER", "line": "Low, loud, louvred", "price": 7750, "speed": 76.0, "handling": 1.2, "color": "#C00A22", "design": "Ruby", "kit": 0, "cls": "A", "finish": "candy", "safe": "Roadster"},
   {"id": 11, "name": "SPECTRE GT3", "line": "Built to win the Festival", "price": 10500, "speed": 80.0, "handling": 1.32, "color": "#10B4FF", "design": "Hyper", "kit": 2, "cls": "S", "finish": "flip", "flip": "#6A1CFF"},
   {"id": 12, "name": "TRIAL X", "line": "Prototype on test", "price": 0, "speed": 74.0, "handling": 1.2, "color": "#1D4FC4", "design": "Trial", "kit": 0, "cls": "A", "finish": "metallic", "trial": true}]
+// Names are stored in capitals, as in the native game; the interface shows them in normal case.
+export const nice = n => n.replace(/[A-Z][A-Z']+/g, w => /^(GT|GP)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())
