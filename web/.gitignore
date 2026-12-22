@@ -1,0 +1,6 @@
+node_modules/
+dist/
+sources/
+captures/
+# Encoded from licensed BlenderKit models; local build inputs.
+public/art/licensed/
