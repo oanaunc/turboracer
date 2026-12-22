@@ -1,15 +1,18 @@
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { tier } from './tier.js'
 export const base = new URL('art/', document.baseURI).href
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), images = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+// Phones and tablets fetch half-size pictures: a quarter of the memory, and far less to download.
+const pic = path => base + (tier.small ? 'small/' : '') + path
 const cache = new Map(); export const progress = { done: 0, total: 0, on: null }
 function track(p) { progress.total++; return p.finally(() => { progress.done++; progress.on?.(progress) }) }
 export function once(key, make) { if (!cache.has(key)) cache.set(key, track(make())); return cache.get(key) }
 export let anisotropy = 8; export function setAnisotropy(v) { anisotropy = v }
 export function texture(path, { srgb = false, repeat = true, mip = true } = {}) {
   return once('t' + path, async () => {
-    const t = new THREE.Texture(await images.loadAsync(base + path)); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+    const t = new THREE.Texture(await images.loadAsync(pic(path))); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = anisotropy; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.needsUpdate = true; return t
   })
 }
