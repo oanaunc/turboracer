@@ -1,0 +1,7 @@
+ios/Afterlight.xcodeproj/
+ios/Info.plist
+ios/build/
+android/.gradle/
+android/**/build/
+android/game/src/
+android/local.properties

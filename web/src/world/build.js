@@ -22,8 +22,11 @@ export class Builder {
 }
 // Frame whose +z faces the road from the given side.
 export function facing(t, s, lat, y) { const p = t.point(s, lat), k = lat > 0 ? -1 : 1, z = [p.rx * k, p.rz * k]; return { o: [p.px, y ?? p.py, p.pz], z, x: [z[1], -z[0]], p } }
+// Parts that would cover less than a pixel or two are not drawn at all: each has a distance set by its own size.
+const props = new Set(), V3 = new THREE.Vector3()
+export function hideSmall(camera, reach) { for (const m of props) { const s = m.boundingSphere, l = V3.copy(s.center).distanceTo(camera.position) - s.radius; m.visible = l < m.userData.size * reach } }
 export function instances(parent, src, list, { cast = true, far } = {}) {
   // list of [x, y, z, yaw, scale]; one instanced mesh per primitive and region.
   if (!list.length) return; src.updateMatrixWorld(true); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), regions = new Map(); for (const e of list) { const k = Math.floor(e[0] / 260) + ',' + Math.floor(e[2] / 260); (regions.get(k) || regions.set(k, []).get(k)).push(e) }
-  src.traverse(o => { if (!o.isMesh) return; for (const L of regions.values()) { const m = new THREE.InstancedMesh(o.geometry, o.material, L.length); L.forEach((e, i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(e[0], e[1], e[2]), Q.setFromAxisAngle(Y, e[3]), new THREE.Vector3(e[4], e[4], e[4])).multiply(o.matrixWorld))); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); parent.add(m) } })
+  src.traverse(o => { if (!o.isMesh) return; for (const L of regions.values()) { const m = new THREE.InstancedMesh(o.geometry, o.material, L.length); L.forEach((e, i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(e[0], e[1], e[2]), Q.setFromAxisAngle(Y, e[3]), new THREE.Vector3(e[4], e[4], e[4])).multiply(o.matrixWorld))); m.castShadow = cast; m.receiveShadow = true; m.computeBoundingSphere(); o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); m.userData.size = Math.max(.12, o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() * (L[0][4] ?? 1)); m.matrixAutoUpdate = false; props.add(m); parent.add(m) } })
 }

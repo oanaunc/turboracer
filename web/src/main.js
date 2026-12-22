@@ -1,4 +1,5 @@
 import './ui.css'
+import './native.js'
 import { save, isOpen, TEST, dailyTrack } from './save.js'
 import { circuits } from './data.js'
 import { CONDITIONS } from './conditions.js'
