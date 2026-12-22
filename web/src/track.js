@@ -24,7 +24,7 @@ export class Track {
     for (let i = 0, k = 1; i < N; i++) {
       const s = i * this.step; while (k < R && D[k] < s) k++
       const f = (s - D[k - 1]) / Math.max(1e-6, D[k] - D[k - 1]); this.x[i] = raw[k - 1][0] + (raw[k][0] - raw[k - 1][0]) * f; this.z[i] = raw[k - 1][1] + (raw[k][1] - raw[k - 1][1]) * f
-      const t = i / N * Math.PI * 2; let y = 0; d.crests.forEach(([h, a], j) => { y += a * Math.sin(t * h + hash(id * 7 + j) * 6.28) }); this.y[i] = d.base + y * d.relief
+      const t = i / N * Math.PI * 2; let y = 0; d.crests.forEach(([h, a], j) => { y += a * Math.sin(t * h + hash(id * 7 + j) * 6.28) }); y = d.base + y * d.relief; this.y[i] = d.key === 'coast' ? 2.8 + Math.log1p(Math.exp((y - 2.8) * .7)) / .7 : y
     }
     // Round corners tighter than a road could be built.
     for (let pass = 0; pass < 60; pass++) for (const a of [this.x, this.z]) { const o = a.slice(); for (let i = 0; i < N; i++) a[i] = o[i] * .5 + (o[(i + N - 3) % N] + o[(i + 3) % N]) * .25 }

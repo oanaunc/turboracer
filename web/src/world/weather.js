@@ -22,7 +22,7 @@ export function weatherise(root, c, map, { car = false } = {}) {
       if (c.wet && !car && !road) { const w = c.wet * (plant ? .3 : 1); col = col.mul(1 - w * .42); rough = mix(rough, max(rough.mul(.42), .16), saturate(up.mul(.7).add(.3)).mul(w)); touched = true; if (!plant) m.mrtNode = mrt({ normal: vec4(packNormalToRGB(normalView), smoothstep(.8, .97, up).mul(c.wet * .45)) }) }
       if (c.cover && !car && !m.userData.dry) { const n = texture(nt, P.xz.mul(.07)).g, k = road ? m.userData.road(n) : (plant ? (m.userData.snow || float(0)) : smoothstep(.3, .62, up.add(n.sub(.5).mul(.5)))); col = mix(col, vec3(.74, .79, .87).mul(n.mul(.2).add(.86)), k.mul(c.cover)); rough = mix(rough, .82, k); touched = true }
       if (touched) { m.colorNode = vec4(col, base.a); m.roughnessNode = rough }
-      if (map) { const L = texture(map.t, P.xz.div(map.R).mul(.5).add(.5)).level(0), h = max(P.y.sub(L.a), 0), k = smoothstep(13, 4, h).mul(up.mul(.45).add(.55).max(.12)), e = col.mul(L.rgb).mul(k); m.emissiveNode = m.emissiveNode ? vec3(m.emissiveNode).add(e) : vec3(m.emissive.r, m.emissive.g, m.emissive.b).mul(m.emissiveIntensity).add(e) }
+      if (map) { const L = texture(map.t, P.xz.div(map.R).mul(.5).add(.5)).level(0), h = max(P.y.sub(L.a), 0), k = smoothstep(13, 4, h).mul(car ? saturate(up).pow(1.5).mul(.2).add(.07) : up.mul(.45).add(.55).max(.12)), e = col.mul(L.rgb).mul(k); m.emissiveNode = m.emissiveNode ? vec3(m.emissiveNode).add(e) : vec3(m.emissive.r, m.emissive.g, m.emissive.b).mul(m.emissiveIntensity).add(e) }
       m.needsUpdate = true
     }
   })

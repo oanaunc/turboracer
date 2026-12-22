@@ -3,9 +3,11 @@ import * as THREE from 'three/webgpu'
 export class Damage {
   constructor(car) {
     this.car = car; this.parts = []; this.dirty = false; car.group.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(car.shell.matrixWorld).invert()
+    // Painted wheel parts never dent, but their paint still looks for the scratch amount.
+    car.group.traverse(o => { if (o.isMesh && !o.geometry.attributes.scar) o.geometry.setAttribute('scar', new THREE.BufferAttribute(new Float32Array(o.geometry.attributes.position.count), 1)) })
     car.shell.traverse(o => {
       if (!o.isMesh) return; const src = o.geometry, n = src.attributes.position.count, p = new Float32Array(n * 3), m = new Float32Array(n * 3), P = src.attributes.position, N = src.attributes.normal; for (let i = 0; i < n; i++) { p[i * 3] = P.getX(i); p[i * 3 + 1] = P.getY(i); p[i * 3 + 2] = P.getZ(i); m[i * 3] = N.getX(i); m[i * 3 + 1] = N.getY(i); m[i * 3 + 2] = N.getZ(i) }
-      const g = new THREE.BufferGeometry(); for (const k in src.attributes) if (k !== 'position' && k !== 'normal') g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.setAttribute('position', new THREE.BufferAttribute(p.slice(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.slice(), 3)); g.setAttribute('scar', new THREE.BufferAttribute(new Float32Array(n), 1)); g.groups = src.groups; g.boundingSphere = src.boundingSphere; o.geometry = g; this.parts.push({ g, p, m, n, M: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) })
+      const g = new THREE.BufferGeometry(); for (const k in src.attributes) if (k !== 'position' && k !== 'normal' && k !== 'scar') g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.setAttribute('position', new THREE.BufferAttribute(p.slice(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.slice(), 3)); g.setAttribute('scar', new THREE.BufferAttribute(new Float32Array(n), 1)); g.groups = src.groups; g.boundingSphere = src.boundingSphere; o.geometry = g; this.parts.push({ g, p, m, n, M: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) })
     })
   }
   // at and dir are in the car's own space: metres, dir pointing into the body.

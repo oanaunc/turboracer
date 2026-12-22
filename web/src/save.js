@@ -3,6 +3,7 @@ import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKI
 export { DAILY }
 const KEY = 'afterlight.save', first = { credits: START, owned: [0], open: [0], car: 0, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h' }
 let data; try { data = { ...first, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { data = { ...first } }
+if (!cars[data.car]) data.car = 0
 export const save = data; export const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(data)) } catch {} }
 export const today = () => new Date().toISOString().slice(0, 10), dailyTrack = () => Math.floor(Date.now() / 864e5) % 20, level = () => 1 + Math.floor(data.xp / 1200)
 // Tracks open in a fixed order. TEST builds can still drive the locked ones.
