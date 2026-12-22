@@ -1,6 +1,7 @@
 import { Driver } from './drive.js'
 import { Wreck } from './wreck.js'
 import { random } from './track.js'
+import { ORDER } from './prices.js'
 export const MODES = {
   circuit: { name: 'Circuit', line: '3 laps, 7 rivals', laps: 3, rivals: 7 }, sprint: { name: 'Time attack', line: '2 laps against the clock', laps: 2, rivals: 0 }, drift: { name: 'Drift run', line: '1 lap, highest score', laps: 1, rivals: 0 },
   elimination: { name: 'Elimination', line: 'Last place is out every 20 seconds', laps: 9, rivals: 7 }, knockdown: { name: 'Knockdown', line: 'Wreck 3 rivals in 3 laps', laps: 3, rivals: 7 }, duel: { name: 'Duel', line: '3 laps against the district champion', laps: 3, rivals: 1 }, opening: { name: 'First drive', line: 'A night on loan', laps: Infinity, rivals: 3, length: 2100, roll: 44 }, free: { name: 'Free drive', line: 'No clock, no rivals', laps: Infinity, rivals: 0 }
@@ -8,13 +9,15 @@ export const MODES = {
 export const NAMES = ['Mika', 'Sol', 'Juno', 'Dario', 'Wren', 'Kaito', 'Ines', 'Bruno', 'Tova', 'Rafa', 'Lior', 'Nadia']
 // How much a rival who is far ahead slows for corners, on top of easing off on the straights.
 const EASE = 1
+// Rivals grow with the player: gentle on the first track, at full pace on the last.
+export const FIELD = { first: .86, last: 1.04 }, field = id => FIELD.first + (FIELD.last - FIELD.first) * Math.max(0, ORDER.indexOf(id)) / (ORDER.length - 1)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export const WRECK_WALL = 15, WRECK_CAR = 15, LIFT = 2.8
 export class Race {
   // cars: specs, player first. on(event, data) reports crashes, laps, finishes and countdown ticks.
   constructor(track, ter, cars, { mode = 'circuit', laps, on = () => {}, seed = 7, start } = {}) {
     const M = MODES[mode]; Object.assign(this, { track, mode, on, laps: laps ?? M.laps, time: 0, clock: -3.6, state: 'grid', score: 0, chain: 0, multi: 1, hold: 0, knocked: 0, nextOut: 20, slow: 0, got: 0 }); this.chips = mode === 'free' || M.roll ? [] : this.scatter(); const r = random(seed + track.id * 13), n = cars.length
-    this.cars = cars.map((spec, i) => { const d = new Driver(track, ter, spec), slot = i ? i - 1 : n - 1, L = track.length; d.place(start != null ? start : ((L - 9 - slot * 8.5) % L + L) % L, start != null ? 2.4 : slot % 2 ? 2.6 : -2.6); return { d, spec, i, player: !i, name: i ? NAMES[(i * 5 + track.id * 3) % 12] : 'You', lap: 0, best: 0, lapAt: 0, last: 0, done: 0, out: false, wreck: null, ghost: 0, line: (r() - .5) * track.half, want: 0, skill: .93 + r() * .09, react: r() * .35, stuck: 0, place: i + 1 } })
+    this.cars = cars.map((spec, i) => { const d = new Driver(track, ter, spec), slot = i ? i - 1 : n - 1, L = track.length; d.place(start != null ? start : ((L - 9 - slot * 8.5) % L + L) % L, start != null ? 2.4 : slot % 2 ? 2.6 : -2.6); return { d, spec, i, player: !i, name: i ? NAMES[(i * 5 + track.id * 3) % 12] : 'You', lap: 0, best: 0, lapAt: 0, last: 0, done: 0, out: false, wreck: null, ghost: 0, line: (r() - .5) * track.half, want: 0, skill: (.93 + r() * .09) * (i ? field(track.id) : 1), react: r() * .35, stuck: 0, place: i + 1 } })
     // A rolling start: everyone is already at speed, the rivals strung out ahead.
     if (M.roll) for (const c of this.cars) { const d = c.d; d.place((start + c.i * 34) % track.length, c.i ? (c.i % 2 ? 2.4 : -2.4) : 0); d.vx = Math.sin(d.yaw) * (d.speed = M.roll); d.vz = Math.cos(d.yaw) * M.roll; d.progress = start + c.i * 34; c.react = 0 } this.from = start || 0; this.until = M.length || 0
     if (mode === 'free' || M.roll) { this.state = 'race'; this.clock = 0 } this.me = this.cars[0]; this.rank()
