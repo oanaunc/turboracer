@@ -138,3 +138,5 @@ table { border-collapse: collapse; width: min(100%, calc(var(--p) * 640)); margi
 @media (prefers-reduced-motion: reduce) { .load .coast, .ask { animation: none } }
 .menu.first .earn { position: static; margin-top: calc(var(--p) * 44) } .first .earn b { margin-bottom: .2em }
 .menu.buy .title { margin-bottom: .35em } .menu.buy .deal { display: block; margin-bottom: 1.3em; max-width: 30em; line-height: 1.45 }
+/* A phone held upright: steering on the left, pedals on the right, drift and nitro above them. */
+@media (orientation: portrait) and (max-width: 700px) { .touch { --b: calc(100vw / 430); --in: calc(var(--b) * 18) } #ui .touch .left { left: calc(var(--b) * 14) } #ui .touch .right { left: calc(var(--b) * 100); right: auto } #ui .touch .gas { right: calc(var(--b) * 14) } #ui .touch .brake { right: calc(var(--b) * 112) } #ui .touch .nitro1 { right: calc(var(--b) * 20); bottom: calc(var(--b) * 150 + var(--sb)) } #ui .touch .drift { right: calc(var(--b) * 112); bottom: calc(var(--b) * 124 + var(--sb)) } }
