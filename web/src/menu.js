@@ -1,6 +1,6 @@
 import { cars, circuits } from './data.js'
 import { MODES } from './race.js'
-import { save, keep, buy, tune, stage, tuneCost, tuned, STAGES } from './save.js'
+import { save, keep, buy, tune, stage, tuneCost, tuned, STAGES, DAILY, today, dailyTrack, level } from './save.js'
 import { INTRO, CHAPTERS, CHIPS, OPEN, starsIn, chipsIn, chapter, milestones } from './story.js'
 import { CONDITIONS } from './conditions.js'
 import { clock } from './hud.js'
@@ -12,9 +12,10 @@ export class Menu {
   constructor(root, { swap, sound }) { this.root = root; this.swap = swap; this.sound = sound; addEventListener('pointerdown', () => sound.start('menu'), { once: true }); this.key = e => { if (!this.box) return; const b = [...this.box.querySelectorAll('button:not([hidden])')], i = b.indexOf(document.activeElement); if (e.code === 'Escape' && this.up) this.up(); else if (/ArrowDown|ArrowRight/.test(e.code)) b[(i + 1) % b.length]?.focus(); else if (/ArrowUp|ArrowLeft/.test(e.code)) b[(i - 1 + b.length) % b.length]?.focus(); else return; sound.start('menu') }; addEventListener('keydown', this.key); this.home() }
   open(cls, html, up) { this.box?.remove(); this.up = up; const m = this.box = el('div', 'menu ' + cls, html); this.root.append(m); m.querySelector('.back')?.addEventListener('click', up); return s => m.querySelector(s) }
   home() {
-    const c = circuits[save.track], $ = this.open('', `<div class="top"><div class="logo">AFTERLIGHT<small>Racing Festival</small></div><div class="cash">${money(save.credits)}</div></div><div class="nav"><button data-a="race">Race<small>${c.name}, ${MODES[save.mode].name.toLowerCase()}</small></button><button data-a="events">Events</button><button data-a="garage">Garage</button><button data-a="story">Story</button><button data-a="settings">Settings</button></div><div class="foot"><span>Now at ${c.name}. ${CONDITIONS[c.id].label}.</span></div>`); this.view?.('home')
+    const c = circuits[save.track], $ = this.open('', `<div class="top"><div class="logo">AFTERLIGHT<small>Racing Festival</small></div><div class="cash"><small>Level ${level()}</small>${money(save.credits)}</div></div><div class="nav"><button data-a="race">Race<small>${c.name}, ${MODES[save.mode].name.toLowerCase()}</small></button><button data-a="events">Events</button><button data-a="daily">Daily<small>${save.daily === today() ? `Done, back tomorrow` : `${circuits[dailyTrack()].name}, drift run, +${DAILY}`}</small></button><button data-a="garage">Garage</button><button data-a="story">Story</button><button data-a="settings">Settings</button></div><div class="foot"><span>Now at ${c.name}. ${CONDITIONS[c.id].label}.</span></div>`); this.view?.('home')
     this.box.querySelectorAll('.nav button').forEach(b => b.onclick = () => b.dataset.a === 'race' ? this.race() : this[b.dataset.a]()); $('.nav button').focus({ preventScroll: true })
   }
+  daily() { go({ race: 'drift', track: dailyTrack(), daily: 1 }) }
   race() { keep(); go({ race: save.mode, track: save.track }) }
   events() {
     const $ = this.open('solid', `<div class="top"><h2>Events</h2><button class="back">Back</button></div><div class="events"></div><div class="modes"></div><div class="foot"><span></span><button class="go">Race</button></div>`, () => this.home()), draw = () => { const best = save.best[save.track + '.' + save.mode]; $('.foot span').innerHTML = `${circuits[save.track].line}<br>${MODES[save.mode].line}${best ? '. Best lap ' + clock(best) : ''}`; this.box.querySelectorAll('.ev').forEach(e => e.classList.toggle('sel', +e.dataset.i === save.track)); this.box.querySelectorAll('.modes button').forEach(e => e.classList.toggle('sel', e.dataset.m === save.mode)) }

@@ -12,7 +12,10 @@ export function bakeLights(ter, lights) {
 // Rewrites the surface of every material once: snow on top faces, rain-darkened and glossy, lamp light added.
 export function weatherise(root, c, map, { car = false } = {}) {
   const nt = noiseTexture(), seen = new Set(), P = positionWorld
+  // Scanned props arrive with plain materials; give them the node version so rain and snow reach them too.
+  const swap = new Map(), node = m => { if (!m || m.isNodeMaterial || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m; if (!swap.has(m)) { const n = new THREE.MeshStandardNodeMaterial(); for (const k in m) if (k !== 'uuid' && k !== 'type' && typeof m[k] !== 'function' && !/^is[A-Z]/.test(k)) n[k] = m[k]; swap.set(m, n) } return swap.get(m) }
   root.traverse(o => {
+    if (!car && o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(node) : node(o.material)
     for (const m of [o.material].flat()) {
       if (!m || seen.has(m) || m.userData.weather || !m.isNodeMaterial || !(m.isMeshStandardNodeMaterial || m.isMeshPhysicalNodeMaterial)) continue; seen.add(m); m.userData.weather = 1
       const plant = m.userData.plant, road = m.userData.road, base = vec4(m.colorNode || materialColor), up = plant ? float(.6) : normalWorld.y; let col = base.rgb, rough = m.roughnessNode ? float(m.roughnessNode) : materialRoughness, touched = false
