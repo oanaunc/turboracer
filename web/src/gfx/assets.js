@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { tier } from './tier.js'
+import { wrap } from './wrap.js'
 export const base = new URL('art/', document.baseURI).href
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), images = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 // Phones and tablets fetch half-size pictures: a quarter of the memory, and far less to download.
@@ -17,6 +18,10 @@ export function texture(path, { srgb = false, repeat = true, mip = true } = {}) 
   })
 }
 export async function material(dir, name) { const [c, n] = await Promise.all([texture(`${dir}/${name}-c.webp`, { srgb: true }), texture(`${dir}/${name}-n.webp`)]); return { c, n } }
-export const model = path => once('m' + path, () => gltf.loadAsync(base + path))
+const WRAPPED = !!import.meta.env?.VITE_WRAPPED
+export const model = path => once('m' + path, async () => {
+  const m = WRAPPED && /^licensed\/(.+)\.glb$/.exec(path); if (!m) return gltf.loadAsync(base + path)
+  const r = await fetch(`${base}cars/${m[1]}.bin`); if (!r.ok) throw new Error('missing model ' + m[1]); return gltf.parseAsync(wrap(new Uint8Array(await r.arrayBuffer()), m[1]).buffer, base)
+})
 export const json = path => once('j' + path, () => fetch(base + path).then(r => r.json()))
 export const binary = path => once('b' + path, () => fetch(base + path).then(r => r.arrayBuffer()))
