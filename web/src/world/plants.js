@@ -24,8 +24,8 @@ function treeGeometry(meta, buf) {
   // three still wants a position attribute for draw counts and bounds.
   for (const x of [g, w]) { x.setAttribute('position', x.attributes.pos4); x.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6) } return { g, w }
 }
-export async function buildPlants(scene, ter, tier, blocked = () => false, season = 'summer') {
-  const t = ter.track, f0 = FLORA[t.district.key], f = season === 'winter' ? { ...f0, mix: [['firA', .55], ['firB', .45]], tint: [.85, .95, .95] } : season === 'autumn' && t.district.key === 'summit' ? { ...f0, mix: [['broad', .52], ['firA', .26], ['firB', .22]] } : f0, meta = await json('trees/trees.json'), kinds = [...f.mix, ...f.bush].map(k => k[0]), group = new THREE.Group(), rnd = random(500 + t.id), o = {}
+export async function buildPlants(scene, ter, tier, blocked = () => false, season = 'summer', share = 1) {
+  const t = ter.track, base = FLORA[t.district.key], f0 = { ...base, density: base.density * share }, f = season === 'winter' ? { ...f0, mix: [['firA', .55], ['firB', .45]], tint: [.85, .95, .95] } : season === 'autumn' && t.district.key === 'summit' ? { ...f0, mix: [['broad', .52], ['firA', .26], ['firB', .22]] } : f0, meta = await json('trees/trees.json'), kinds = [...f.mix, ...f.bush].map(k => k[0]), group = new THREE.Group(), rnd = random(500 + t.id), o = {}
   const lists = Object.fromEntries(kinds.map(k => [k, []])), pick = m => { let r = rnd(); for (const [k, w] of m) if ((r -= w) <= 0) return k; return m[0][0] }, city = t.district.key === 'city'
   const place = (k, x, z, s, sink = .08) => { const y = ter.height(x, z); if (ter.b.sea && y < 1.6) return; const e = 1.2, sl = Math.hypot(ter.height(x + e, z) - ter.height(x - e, z), ter.height(x, z + e) - ter.height(x, z - e)) / (2 * e); if (sl > .85) return; lists[k].push([x, y - sink * s, z, s, rnd() * 6.283, .86 + rnd() * .28]) }
   // Forest in noise-shaped stands, thicker beside the road so it encloses the drive.

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { attribute, max, texture, positionLocal, normalView, vec2, vec3, vec4, float, uniform, mix, smoothstep, positionGeometry, normalize, step, varying, fract, floor, dot, positionViewDirection, pow, saturate, uv } from 'three/tsl'
+import { attribute, max, texture, positionLocal, normalView, vec2, vec3, vec4, float, uniform, mix, smoothstep, positionGeometry, normalize, step, varying, fract, floor, dot, positionViewDirection, pow, saturate, uv, transformNormalToView } from 'three/tsl'
 import { tier } from '../gfx/tier.js'
 import { model } from '../gfx/assets.js'
 import { noiseTexture } from '../gfx/noise.js'
@@ -11,6 +11,8 @@ const TEXTURED = new Set(['trial', 'curve', 'retro', 'ruby', 'copper']), STORE =
 const PLACE = { type4: 'cars' }
 const P = o => new THREE.MeshPhysicalNodeMaterial(o)
 const shared = {}
+// A soft light from above and behind the camera that only the cars feel; set once per track.
+export const FILL = uniform(new THREE.Vector3())
 function common() {
   if (shared.trim) return shared
   Object.assign(shared, {
@@ -31,7 +33,7 @@ export function paint(color, finish = 'metallic', scarred = false, flip, size = 
   if (finish !== 'weave') tone = mix(vec3(dot(tone, vec3(.3, .55, .15))), tone, .78)
   // Woven carbon: a 2x2 twill in the car's own space, tinted by its colour.
   if (finish === 'weave') { const q = vec2(positionGeometry.x.add(positionGeometry.y), positionGeometry.z).mul(38 * weave), a = step(.5, fract(q.x.add(q.y.floor().mul(.25)))), b = step(.5, fract(q.y)); tone = u.mul(mix(float(.45), float(1.5), a.mul(b).add(a.oneMinus().mul(b.oneMinus())))) }
-  m.colorNode = vec4(tone, 1)
+  m.colorNode = vec4(tone, 1); m.emissiveNode = tone.mul(FILL).mul(varying(transformNormalToView(vec3(0, 1, 0))).normalize().dot(normalView).mul(.45).add(.55).mul(face.mul(.6).add(.4)))
   // Bare scratched metal where the body has been struck.
   if (scarred) { const k = attribute('scar', 'float'), g = positionGeometry.mul(size), q = vec2(g.x.mul(.8).add(g.z.mul(.6)).add(g.y.mul(.3)), g.y.mul(.95).add(g.x.mul(.3)).sub(g.z.mul(.35)))
     // Broad scuffs broken up by fine grain, both turned off the body's axes so no grid shows.

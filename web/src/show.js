@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { cars, STARTER } from './data.js'
 import { createPipeline } from './gfx/pipeline.js'
-import { createCar, setReflections } from './world/cars.js'
+import { createCar, setReflections, FILL } from './world/cars.js'
 import { night, workshop, spin } from './rooms.js'
 import { Menu, PAINTS } from './menu.js'
 import { save } from './save.js'
@@ -12,7 +12,7 @@ export async function showroom({ ui, sound }) {
   const enter = r => { room = r; if (car) r.scene.add(car.group); setReflections(r.env) }
   // Everything is prepared before a scene is shown, so opening the workshop never stops the picture.
   const open = async (name, r) => { r.env = await r.reflect(renderer, () => car); r.pipe = createPipeline(renderer, r.scene, camera, r.cond); r.pipe.setSky({ ...flat, mood: r.mood }); const copy = car.group.clone(true); r.scene.add(copy); await r.pipe.scenePass.compileAsync(renderer); r.scene.remove(copy); return rooms[name] = r }
-  const swap = async (id, paint = 0) => { const k = ++want, p = PAINTS[paint || 0], c = await createCar(cars[id], { lod: 'show', color: p[1], finish: p[1] ? p[2] : undefined, flip: p[3] }); if (k !== want) return; car?.group.removeFromParent(); car = c; c.lights = true; for (const n in c.hubs) if (n[0] === 'F') c.hubs[n].pivot.rotation.y = .35; if (room) { room.scene.add(c.group); setReflections(room.env) } }
+  const swap = async (id, paint = 0) => { FILL.value.set(0, 0, 0); const k = ++want, p = PAINTS[paint || 0], c = await createCar(cars[id], { lod: 'show', color: p[1], finish: p[1] ? p[2] : undefined, flip: p[3] }); if (k !== want) return; car?.group.removeFromParent(); car = c; c.lights = true; for (const n in c.hubs) if (n[0] === 'F') c.hubs[n].pivot.rotation.y = .35; if (room) { room.scene.add(c.group); setReflections(room.env) } }
   await swap(cars[save.car]?.trial && !import.meta.env.DEV ? STARTER : save.car, save.paint[save.car]); enter(await open('home', night())); fit(camera)
   let last = 0, x0 = null, home = null, wait = 0, drag = 0, angle = 0, fade = 1, loading = null; addEventListener('pointerdown', e => { if (!e.target.closest('button,input,.strip,.words')) x0 = e.clientX }); addEventListener('pointermove', e => { if (x0 !== null) { drag -= (e.clientX - x0) * .008; x0 = e.clientX } }); addEventListener('pointerup', () => { x0 = null })
   const look = new THREE.Vector3(), menu = new Menu(ui, { swap, sound }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; menu.view = v => { mode = v; if (v === 'garage' && !rooms.garage) loading ||= workshop().then(r => open('garage', r)).catch(e => { console.error(e); loading = null }) }
