@@ -32,4 +32,5 @@ export const cars = [{"id": 0, "name": "SOLSTICE", "line": "An elegant grand tou
   {"id": 9, "name": "VANTA NOCTIS", "line": "Midnight carbon grand tourer", "price": 11000, "speed": 72.0, "handling": 1.05, "color": "#15191F", "design": "ConceptGT", "kit": 1, "cls": "A", "finish": "matte"},
   {"id": 10, "name": "AURORA SPEEDSTER", "line": "Roofless, relentless", "price": 15500, "speed": 76.0, "handling": 1.2, "color": "#E5262E", "design": "Roadster", "kit": 2, "cls": "A", "finish": "metallic"},
   {"id": 11, "name": "SPECTRE GT3", "line": "Built to win the Festival", "price": 21000, "speed": 80.0, "handling": 1.32, "color": "#1CB6FF", "design": "Hyper", "kit": 2, "cls": "S", "finish": "pearl"},
-  {"id": 12, "name": "TRIAL X", "line": "Prototype on test", "price": 0, "speed": 74.0, "handling": 1.2, "color": "#1D4FC4", "design": "Trial", "kit": 0, "cls": "A", "finish": "metallic", "trial": true}]
+  {"id": 12, "name": "TRIAL X", "line": "Prototype on test", "price": 0, "speed": 74.0, "handling": 1.2, "color": "#1D4FC4", "design": "Trial", "kit": 0, "cls": "A", "finish": "metallic", "trial": true},
+  {"id": 13, "name": "TRIAL CURVE", "line": "Colour-shift prototype on test", "price": 0, "speed": 74.0, "handling": 1.2, "color": "#6A4BD0", "design": "Curve", "kit": 0, "cls": "A", "finish": "pearl", "trial": true}]
