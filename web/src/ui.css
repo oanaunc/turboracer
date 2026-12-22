@@ -106,7 +106,10 @@ table { border-collapse: collapse; width: min(100%, calc(var(--p) * 640)); margi
 #ui .touch ~ .pausebtn { top: calc(8px + var(--st)); right: calc(var(--p) * 330 + var(--sr)); opacity: 1 }
 
 /* Loading: the glow crosses the horizon as the track arrives. */
-.load { position: absolute; inset: 0; background: var(--plum) center/cover; display: flex; flex-direction: column; justify-content: flex-end; transition: opacity .6s; z-index: 9 } .load.done { opacity: 0; pointer-events: none } .load::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(29, 13, 36, .94) 0, rgba(29, 13, 36, .6) 30%, rgba(29, 13, 36, .25) 100%) } .load > * { position: relative } .load .shelf { --shelf: 20%; padding-top: calc(var(--p) * 24) } .load .title { font-size: calc(var(--t-title) * .74) } .load .sun { left: calc((100% - var(--glow)) * var(--v, 0)); transform: none; transition: left .3s } .load .shelf div { color: var(--soft); margin-top: .4em } .load .shelf .logo { color: var(--white) } .load .go { margin-top: 1em }
+.load { position: absolute; inset: 0; background: var(--plum) center/cover; display: flex; flex-direction: column; justify-content: flex-end; transition: opacity .6s; z-index: 9 } .load.done { opacity: 0; pointer-events: none } .load::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(29, 13, 36, .94) 0, rgba(29, 13, 36, .6) 30%, rgba(29, 13, 36, .25) 100%) } .load > * { position: relative } .load .shelf { --shelf: 20%; padding-top: calc(var(--p) * 24) } .load .title { font-size: calc(var(--t-title) * .74) } .load .sun { left: calc((100% - var(--glow)) * var(--v, 0)); transform: none; transition: left .3s } .load .shelf div { color: var(--soft); margin-top: .4em } .load .shelf .logo { color: var(--white) }
+.load .shelf [role=status] { display: block; margin-top: .5em; color: var(--soft); font-size: .9em }
+.load .shelf .title ~ [role=status] { display: none }
+.load:not(.backdrop) #poster { mask-image: linear-gradient(black 45%, transparent 98%) } .load .go { margin-top: 1em }
 
 /* Phones held sideways: the 844x390 drawings. */
 @media (max-height: 480px) {
@@ -131,11 +134,12 @@ table { border-collapse: collapse; width: min(100%, calc(var(--p) * 640)); margi
 @media (prefers-reduced-motion: reduce) { .line .sun, .load .sun { transition: none } .big, .note { animation-duration: .01s; animation-fill-mode: none } .finish, .finish * { animation: none !important } }
 
 /* The first drive. */
-.load .coast { position: absolute; inset: 0; background: center/cover; animation: coast 14s ease-out both } @keyframes coast { from { transform: scale(1.16) translateX(2.5%) } to { transform: none } }
+.load.backdrop { isolation: isolate; z-index: auto; pointer-events: none }
+.load #poster { position: absolute; z-index: 0; animation: coast 14s ease-out both } @keyframes coast { from { transform: scale(1.16) translateX(2.5%) } to { transform: none } }
 .ask { position: absolute; left: 50%; bottom: calc(var(--p) * 120 + var(--sb)); transform: translateX(-50%); white-space: nowrap; font-size: max(18px, calc(var(--p) * 30)); color: var(--white); text-shadow: 0 0 14px rgba(29, 13, 36, .95), 0 0 4px rgba(29, 13, 36, .9); pointer-events: none; animation: in .3s both } .ask kbd { font: inherit; display: inline-block; min-width: 1.5em; padding: 0 .45em; text-align: center; border: 1px solid var(--hair); border-radius: 6px; background: rgba(29, 13, 36, .5) }
 .first .body p { max-width: 30em; line-height: 1.5; margin: calc(var(--p) * 26) 0 0; color: var(--soft) } .first .ahead { position: absolute !important; right: calc(var(--side) + var(--sr)); bottom: calc(20% + var(--p) * 44); width: calc(var(--p) * 480); aspect-ratio: 16/9; border-radius: 6px; background: center/cover } .hud .map[hidden] { display: none }
 @media (max-aspect-ratio: 1/1) { .first .ahead { left: calc(var(--side) + var(--sl)); right: auto; width: calc(100% - var(--side) * 2) } }
-@media (prefers-reduced-motion: reduce) { .load .coast, .ask { animation: none } }
+@media (prefers-reduced-motion: reduce) { .load #poster, .ask { animation: none } }
 .menu.first .earn { position: static; margin-top: calc(var(--p) * 44) } .first .earn b { margin-bottom: .2em }
 .menu.buy .title { margin-bottom: .35em } .menu.buy .deal { display: block; margin-bottom: 1.3em; max-width: 30em; line-height: 1.45 }
 /* A phone held upright: steering on the left, pedals on the right, drift and nitro above them. */

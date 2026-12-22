@@ -1,4 +1,4 @@
-import { sharpen } from './gfx/assets.js'
+import { sharpen, progress } from './gfx/assets.js'
 import * as THREE from 'three/webgpu'
 import { hideSmall } from './world/build.js'
 import { haptic } from './native.js'
@@ -10,8 +10,8 @@ import { createSky } from './gfx/sky.js'
 import { createPipeline, shadows } from './gfx/pipeline.js'
 import { Terrain, buildTerrain } from './world/terrain.js'
 import { buildRoad } from './world/road.js'
-import { buildPlants, buildGrass, sunDir, sunCol } from './world/plants.js'
-import { buildRoadside } from './world/roadside.js'
+import { plantAssets, buildPlants, buildGrass, sunDir, sunCol } from './world/plants.js'
+import { buildRoadside, roadsideProps } from './world/roadside.js'
 import { CONDITIONS } from './conditions.js'
 import { bakeLights, weatherise, halos, precipitation } from './world/weather.js'
 import { createProbe } from './gfx/probe.js'
@@ -31,18 +31,44 @@ import { createMoment } from './world/moments.js'
 import { view } from './view.js'
 import { Opening, LOAN } from './opening.js'
 const SONG = { coast: 'coast', city: 'city', canyon: 'badlands', summit: 'summit' }, clamp = (v, a, b) => Math.min(b, Math.max(a, v))
-export async function play({ q, ui, sound, id }) {
+export async function play({ q, ui, sound, id, loading, drawing }) {
+  progress.on = loading
   const marks = [], t0 = performance.now(), mark = k => marks.push([k, Math.round(performance.now() - t0)]); let first = true
-  const V = await view(), { renderer } = V, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .25, 6000), track = new Track(id), cond = CONDITIONS[+(q.get('mood') ?? id)], [ter, sky] = await Promise.all([new Terrain(track).load(), createSky(renderer, scene, cond)])
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .25, 6000)
+  const track = new Track(id), cond = CONDITIONS[+(q.get('mood') ?? id)], district = track.district.key
+  const [V, ter, sky, urban] = await Promise.all([
+    view(), new Terrain(track).load(), createSky(scene, cond), district === 'city' ? import('./world/city.js') : null
+  ])
+  const { renderer } = V
   mark('sky+terrain data'); sunDir.value.copy(sky.sunDir); sunCol.value.set(sky.light.color.r, sky.light.color.g, sky.light.color.b).multiplyScalar(sky.light.intensity); const mode = q.get('race') || 'free', M = MODES[mode] || MODES.free, open = mode === 'opening', mine = open ? LOAN : q.has('car') ? +q.get('car') : save.car, def = cars[mine]
   // Rivals drive cars near the player's class, each in its own colour.
   // The daily drift is the same for everyone, whatever they own.
   const level = open || q.has('daily') || q.has('car') ? 0 : stage(mine), foe = answered(def, level), pick = cars.filter(c => !c.trial && c.id !== mine).sort((a, b) => Math.abs(a.speed - def.speed) - Math.abs(b.speed - def.speed)).slice(0, 7), n = Math.min(tier.rivals, M.rivals), field = open ? [def, ...['#d8dde2', '#0c6fd1', '#f2a900'].slice(0, n).map((c, i) => ({ ...cars[STARTER], tone: c, speed: def.speed * (.7 + i * .025), handling: def.handling * .75 }))] : [level ? tuned(def, level) : def, ...Array.from({ length: n }, (_, i) => ({ ...pick[(i * 3 + id) % 7], speed: foe.speed * (.96 + (i * 5 % 7) * .011), pull: foe.pull, handling: def.handling * (.97 + (i * 3 % 5) * .015) }))], paint = open || q.has('car') ? 0 : save.paint[mine] || 0, tones = ['#d8dde2', '#d61f2c', '#0c6fd1', '#f2a900', '#13805a', '#25282d', '#e8590c', '#7a2cc9', '#9ab8c4', '#b0124a']
   { const f = cond.fog || [1, 1, 1], m = Math.max(...f), k = .16 * cond.fill; FILL.value.set(...f.map(v => (.55 + .45 * v / m) * k)) }
-  const carsReady = Promise.all(field.map((s, i) => createCar(s, i ? { lod: open ? 'light' : true, color: s.tone || tones[(i * 3 + id) % 10] } : { scarred: true, color: PAINTS[paint][1], finish: PAINTS[paint][1] ? PAINTS[paint][2] : undefined, flip: PAINTS[paint][3] })))
-  await Promise.all([buildTerrain(scene, ter, sky, tier, cond), buildRoad(scene, track, { wet: cond.wet, rain: cond.rain, cover: cond.cover })]); mark('ground+road'); const city = track.district.key === 'city' ? await (await import('./world/city.js')).buildCity(scene, ter, tier, cond) : null; mark('city'); await buildRoadside(scene, ter, { city, night: sky.night, cond }); mark('roadside'); const built = city ? null : buildScenes(scene, ter, cond); const moment = open || q.has('plain') ? null : createMoment(scene, ter, { lights: track.lights ||= [], calm: matchMedia('(prefers-reduced-motion: reduce)').matches }), blocksScenery = moment?.blocked, solid = city?.blocked || built; const plants = await buildPlants(scene, ter, tier, blocksScenery ? (x, z) => blocksScenery(x, z) || solid?.(x, z) : solid, cond.season, cond.trees), grass = cond.cover ? null : buildGrass(scene, ter, tier)
+  // Start independent downloads together, preserving the placement order. Trees need the
+  // completed city and roadside collision masks, but their models can arrive much earlier.
+  async function streets() {
+    const [, , city] = await Promise.all([
+      buildTerrain(scene, ter, sky, tier, cond),
+      buildRoad(scene, track, { wet: cond.wet, rain: cond.rain, cover: cond.cover }),
+      urban?.buildCity(scene, ter, tier, cond)
+    ])
+    mark('streets')
+    return city
+  }
+  function loadCars() {
+    return Promise.all(field.map((s, i) => createCar(s, i ? { lod: open ? 'light' : true, color: s.tone || tones[(i * 3 + id) % 10] } : { scarred: true, color: PAINTS[paint][1], finish: PAINTS[paint][1] ? PAINTS[paint][2] : undefined, flip: PAINTS[paint][3] })))
+  }
+  const [city, props, models, flora] = await Promise.all([
+    streets(), roadsideProps(district), loadCars(), plantAssets(track, cond.season, cond.trees)
+  ])
+  await buildRoadside(scene, ter, { city, props, night: sky.night, cond })
+  mark('roadside')
+  const built = city ? null : buildScenes(scene, ter, cond); const moment = open || q.has('plain') ? null : createMoment(scene, ter, { lights: track.lights ||= [], calm: matchMedia('(prefers-reduced-motion: reduce)').matches }), blocksScenery = moment?.blocked, solid = city?.blocked || built;
+  const plants = buildPlants(scene, ter, tier, blocksScenery ? (x, z) => blocksScenery(x, z) || solid?.(x, z) : solid, flora)
+  const grass = cond.cover ? null : buildGrass(scene, ter, tier)
   const lights = track.lights ||= [], map = cond.lamps && lights.length ? bakeLights(ter, lights.map(l => [l[0], l[1], l[2] * cond.lamps, l[3] * cond.lamps, l[4] * cond.lamps, ...l.slice(5)])) : null; weatherise(scene, cond, map); halos(scene, lights, cond.lamps * (.12 + Math.min(.3, cond.density * 60))); const falling = precipitation(scene, cond, tier, map); if (falling) falling.tint.copy(sky.fogColor.value).multiplyScalar(cond.lamps > .8 ? 5 : 1.3).addScalar(.02)
-  mark('world'); let hud = null, replay = null, shake = 0, state = 'race', cam = 0, press = null; const spec = {}, models = await carsReady, race = new Race(track, ter, field, { mode: MODES[mode] ? mode : 'free', laps: q.has('laps') ? +q.get('laps') : undefined, start: mode === 'free' || open ? +(q.get('s') || (open ? 1000 : 40)) : undefined, on: (e, d) => events[e]?.(d) }), me = race.me.d, car = models[0], floor = d => d.y; void spec
+  mark('world'); let hud = null, replay = null, shake = 0, state = 'race', cam = 0, press = null; const spec = {}, race = new Race(track, ter, field, { mode: MODES[mode] ? mode : 'free', laps: q.has('laps') ? +q.get('laps') : undefined, start: mode === 'free' || open ? +(q.get('s') || (open ? 1000 : 40)) : undefined, on: (e, d) => events[e]?.(d) }), me = race.me.d, car = models[0], floor = d => d.y; void spec
   // Lamps that throw light: beams you can see when the air is thick, and flames under boost.
   const beamM = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), bz = varying(positionGeometry.z), air = clamp((cond.density - .0008) * 32, 0, .14) * cond.lamps; beamM.colorNode = vec4(vec3(1, .93, .8), 1); beamM.opacityNode = smoothstep(17, 0, bz).pow(2).mul(smoothstep(0, .6, bz)).mul(pow(abs(dot(normalView, positionViewDirection)), 1.6).mul(1.7)).mul(air); beamM.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) }); const beamG = new THREE.ConeGeometry(2.6, 17, 20, 6, true).rotateX(-Math.PI / 2).translate(0, 0, 8.5)
   // The player's own wheels stay with the car on screen: without this the motion blur wipes them away at speed.
@@ -69,7 +95,7 @@ export async function play({ q, ui, sound, id }) {
   }; const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, base = []; let bolt = 3, blaze = 0, party = 0, boom = 0, panel = null, ends = null, camYaw = me.yaw, last = 0, probed = 0, lastFov = 0; void panel
   replay = new Replay(field.length, track, ter); const quiet = q.has('still') || q.has('clean'); if (!quiet) { hud = new Hud(ui, race, { units: save.units }); if (isTouch) press = touchPad(ui) } const stop = document.createElement('button'); stop.className = 'pausebtn'; stop.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 4v16M16 4v16"/></svg>'; stop.setAttribute('aria-label', 'Pause'); if (!quiet) ui.append(stop); const hold = () => { if (state === 'replay') { state = 'done'; ends?.(); return } if (state !== 'race') return; if (race.me.done) return; state = 'paused'; sound.hush(true); const parts = [hud?.root, ui.querySelector('.touch')]; parts.forEach(e => e?.classList.add('off')); stop.hidden = true; pause(ui, () => { state = 'race'; sound.hush(false); parts.forEach(e => e?.classList.remove('off')); stop.hidden = false }, race) }; stop.onclick = hold; on.pause = hold; on.reset = () => { if (state === 'race' && race.state === 'race' && !race.me.done) race.reset(race.me) }; on.camera = () => { cam = (cam + 1) % 3 }; document.addEventListener('visibilitychange', () => { if (document.hidden && !q.has('auto')) hold() })
   const wake = () => { sound.start(SONG[track.district.key]) }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { once: true }); if (navigator.userActivation?.hasBeenActive) wake()
-  mark('cars+fx'); const csm = shadows(sky, camera, renderer), probe = createProbe(renderer, scene, () => [car.group, grass, falling?.mesh, ...fx.meshes].filter(Boolean)), pipe = createPipeline(renderer, scene, camera, cond, map); pipe.setSky(sky); pipe.u.base.value = Math.min(...track.y) - 2; V.fit(camera, () => { lastFov = 0 })
+  mark('cars+fx'); drawing?.(); const csm = shadows(sky, camera, renderer), probe = createProbe(renderer, scene, () => [car.group, grass, falling?.mesh, ...fx.meshes].filter(Boolean)), pipe = createPipeline(renderer, scene, camera, cond, map); pipe.setSky(sky); pipe.u.base.value = Math.min(...track.y) - 2; V.fit(camera, () => { lastFov = 0 })
   const look = new THREE.Vector3(), T = new THREE.Vector3(), n2 = { frames: 0 }, pose = c => { const d = c.d, w = c.wreck; if (w) { const g = c.car.group; g.quaternion.set(...w.q); g.position.set(...w.origin()); for (const k in c.car.hubs) c.car.hubs[k].wheel.rotation.x += w.speed * .01 } else d.apply(c.car); c.car.brake = c.braking }
   const film = +(q.get('film') ?? -1), auto = q.has('auto'), aim = {}, first1 = open && new Opening(race, ui, { touch: isTouch, calm, watch: q.has('auto') }) // aim: camera moves set by the film tool
   function frame(now) {

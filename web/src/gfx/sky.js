@@ -3,8 +3,8 @@ import { Fn, texture, uniform, vec2, vec3, vec4, float, min, abs, floor, fract, 
 import { noiseTexture } from './noise.js'
 import { base, json, texture as load, binary } from './assets.js'
 // `turn` rotates the photographed sky so the sun rakes across the road; ground is the colour that bounces back up.
-export async function createSky(renderer, scene, cond) {
-  const m = { ...cond, night: cond.lamps }, all = await json('skies/skies.json'), info = all[m.sky], [img, env] = await Promise.all([load(`skies/${m.sky}.webp`, { mip: false }), binary(`skies/${m.sky}.env`)])
+export async function createSky(scene, cond) {
+  const m = { ...cond, night: cond.lamps }, [all, img, env] = await Promise.all([json('skies/skies.json'), load(`skies/${m.sky}.webp`, { mip: false }), binary(`skies/${m.sky}.env`)]), info = all[m.sky]
   img.wrapT = THREE.ClampToEdgeWrapping
   // Night skies name the brightness they want (`level`); the bright spot in the photograph is held down to a soft glow.
   if (m.level) m.background = m.level / info.median; const cap = m.level ? m.level * (m.cap || 3) : 1e4, tone = m.tint || [1, 1, 1], aur = m.aurora || 0; if (m.moon) m.elevation = Math.asin(info.dir[1])

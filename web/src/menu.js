@@ -40,15 +40,36 @@ export class Menu {
   events() {
     const stars = i => Math.max(0, ...Object.entries(save.stars).filter(([k]) => k.startsWith(i + '.')).map(e => e[1])), act = () => { if (isOpen(save.track)) return this.race(); if (openTrack(save.track)) { this.sound.hit('takedown', .5, 1.4); draw(); $('.ev.sel').classList.add('won') } }
     const $ = this.open('pick', `<div class="back1"></div><div class="veil"></div><div class="head">${back('Events')}${wallet()}</div><div class="body"><div class="title"></div><p class="about"></p><div class="acts"><button class="go">Race</button><button class="alt pay" hidden></button><button class="plain tune" hidden>Test drive</button></div><div class="modes"></div><div class="ends"><span>After sunset</span><span>Before dawn</span></div></div>${LINE}<div class="shelf strip"></div>`, () => { if (!isOpen(save.track)) save.track = [...save.open].pop(); keep(); this.home() }, true)
+    // Warm only the selected race. Cancel downloads when the player browses away.
+    let warm, timer, controller
+    const cancel = () => { clearTimeout(timer); controller?.abort() }
+    const prepare = id => {
+      if (inApp || navigator.connection?.saveData || id === warm) return
+      cancel()
+      warm = id
+      if (id == null) return
+      controller = new AbortController()
+      const { signal } = controller
+      timer = setTimeout(async () => {
+        if (document.hidden) return
+        try {
+          const { warmTrack } = await import('./files.js')
+          await warmTrack(id, signal)
+        } catch { /* Optional, the race loader retries on demand. */ }
+      }, 900)
+    }
     const draw = () => {
       const id = save.track, open = isOpen(id), next = nextTrack(), cost = open ? 0 : trackCoins(id), can = open || (id === next && save.credits >= cost), G = $('.go'), best = save.best[id + '.' + save.mode]; $('.coins').textContent = money(save.credits); $('.title').textContent = nice(circuits[id].name); $('.about').textContent = `${MODES[save.mode].name}, ${MODES[save.mode].line.replace(/^[A-Z]/, x => x.toLowerCase())}${best ? `. Best lap ${clock(best)}` : ''}`
+      prepare(open ? id : null)
       G.textContent = open ? 'Race' : id !== next ? `Open ${nice(circuits[next].name)} first` : can ? money(cost) : `${money(cost - save.credits)} to go`; G.setAttribute('aria-label', can && !open ? `Open for ${money(cost)}` : G.textContent); G.classList.toggle('no', !can); $('.tune').hidden = open || !TEST; { const p = offered('track', id) && shop.price('track', id), P = $('.pay'); P.hidden = !p; P.textContent = p || ''; P.setAttribute('aria-label', `Open for ${p}`); P.onclick = () => this.pay('track', id, () => this.events()) } $('.back1').style.backgroundImage = wide(id)
       this.box.querySelectorAll('.ev').forEach(e => { const i = +e.dataset.i, o = isOpen(i), n = stars(i); e.classList.toggle('shut', !o); e.classList.toggle('sel', i === id); e.querySelector('em').textContent = o ? '★'.repeat(n) : trackCoins(i).toLocaleString('en') }); this.box.querySelectorAll('.modes button').forEach(e => e.classList.toggle('sel', e.dataset.m === save.mode)); this.sun()
     }; this.sun = () => sunAt(this.box, $('.ev.sel'), 1)
     const choose = (id, b) => { if (save.track !== id) { save.track = id; keep(); draw() } b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
     ORDER.map(i => circuits[i]).forEach(c => { const b = el('button', 'ev', `<i></i><b>${nice(c.name)}</b><span>${CONDITIONS[c.id].label}</span><em></em>`); b.dataset.i = c.id; b.firstChild.style.backgroundImage = `url(${shot(c.id)})`; b.onclick = () => choose(c.id, b); b.onfocus = () => { if (b.matches(':focus-visible')) choose(c.id, b) }; b.ondblclick = () => act(); $('.strip').append(b) }); $('.strip').onscroll = () => this.sun()
     for (const m in MODES) { if (m === 'opening') continue; const b = el('button', '', MODES[m].name); b.dataset.t = MODES[m].name; b.dataset.m = m; b.onclick = () => { save.mode = m; keep(); draw() }; $('.modes').append(b) }
-    this.stopWatching = shop.watch(draw); $('.go').onclick = () => act(); $('.tune').onclick = () => this.race(); $('.ev.sel, .ev'); draw(); $('.ev.sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun();
+    const unwatch = shop.watch(draw)
+    this.stopWatching = () => { cancel(); unwatch() }
+    $('.go').onclick = () => act(); $('.tune').onclick = () => this.race(); $('.ev.sel, .ev'); draw(); $('.ev.sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun();
   }
   garage() {
     let id = save.car; const list = GARAGE.filter(c => !c.trial || dev), $ = this.open('left', `<div class="head">${back('Garage')}${wallet()}</div><div class="body"><div class="title"></div><div class="bars"><div class="bar"><span>Speed</span><i></i></div><div class="bar"><span>Grip</span><i></i></div><div class="bar tuned"><span>Tuning</span><i></i></div></div><div class="paints"></div><p class="deal"></p><div class="acts"><button class="go"></button><button class="alt pay" hidden></button></div></div>${LINE}<div class="shelf strip cars"></div>`, () => { if (id !== save.car) this.swap(save.car, save.paint[save.car]); this.home() }); this.view?.('garage')

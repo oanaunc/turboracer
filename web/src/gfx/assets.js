@@ -30,11 +30,17 @@ export async function material(dir, name) { const [c, n] = await Promise.all([te
 const STREET = /(hydrant|cabinet|lampA|lampB|barrier|coveredcar)\.glb$/ // passed at speed: half-size pictures are plenty
 // Where a file is really fetched from on this device, for loading ahead.
 export const address = path => /\.webp$/.test(path) ? (/^(shots|wide|story|cars|skies)\//.test(path) || tier.small || have.has(path) ? pic(path) : base + 'small/' + path) : base + (/^props\//.test(path) && (tier.small || STREET.test(path)) ? 'small/' : '') + (tier.small ? path.replace(/^(ranges\/\w+)\.bin$/, '$1-half.bin') : path)
-const WRAPPED = !!import.meta.env?.VITE_WRAPPED
+const WRAPPED = !!import.meta.env?.VITE_WRAPPED, PACKED = !!import.meta.env?.VITE_PACK_CARS
 export const model = path => once('m' + path, async () => {
   if (/^props\//.test(path) && (tier.small || STREET.test(path))) path = 'small/' + path
-  const m = WRAPPED && /^licensed\/(.+)\.glb$/.exec(path); if (!m) return gltf.loadAsync(base + path)
-  const r = await fetch(`${base}cars/${m[1]}.bin`); if (!r.ok) throw new Error('missing model ' + m[1]); return gltf.parseAsync(wrap(new Uint8Array(await r.arrayBuffer()), m[1]).buffer, base)
+  const licensed = WRAPPED && /^licensed\/(.+)\.glb$/.exec(path)
+  if (!licensed && !(PACKED && path.startsWith('cars/'))) return gltf.loadAsync(base + path)
+  const file = licensed ? `cars/${licensed[1]}.bin` : path
+  const r = await fetch(base + file + (PACKED ? '.pack.bin' : ''))
+  if (!r.ok) throw new Error('missing model ' + path)
+  const bytes = await r.arrayBuffer()
+  const model = licensed ? wrap(new Uint8Array(bytes), licensed[1]).buffer : bytes
+  return gltf.parseAsync(PACKED ? await unzip(model) : model, base)
 })
 export const json = path => once('j' + path, () => fetch(base + path).then(r => r.json()))
 export const binary = path => once('b' + path, () => fetch(base + path).then(r => r.arrayBuffer()).then(unzip))

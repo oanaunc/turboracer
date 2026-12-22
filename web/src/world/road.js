@@ -1,14 +1,14 @@
 import * as THREE from 'three/webgpu'
 import { texture, attribute, positionWorld, normalWorld, vec2, vec3, vec4, float, mix, smoothstep, saturate, abs, max, min, fract, step, cameraPosition, length, normalize, transformNormalToView, uniform, floor, sin, tangentWorld, time, mrt, packNormalToRGB, normalView, exp } from 'three/tsl'
-import { material } from '../gfx/assets.js'
+import { material, texture as load } from '../gfx/assets.js'
 import { noiseTexture } from '../gfx/noise.js'
 import { fix } from './terrain.js'
 export async function buildRoad(scene, t, { wet = 0, rain = 0, cover = 0 } = {}) {
-  const [base, crack, fine] = await Promise.all([material('ground', 'asphalt_04'), material('ground', 'asphalt_02'), material('ground', 'clean_asphalt')]), city = t.district.key === 'city', group = new THREE.Group(), over = city ? .02 : .55
+  const [base, crack, fine] = await Promise.all([material('ground', 'asphalt_04'), material('ground', 'asphalt_02'), load('ground/clean_asphalt-n.webp')]), city = t.district.key === 'city', group = new THREE.Group(), over = city ? .02 : .55
   const cols = 14, W = t.half + over, seg = 128, uWet = uniform(wet)
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), a = attribute('road', 'vec2'), lat = a.x, s = a.y, p = positionWorld, nt = noiseTexture(), dist = length(cameraPosition.sub(p)), near = smoothstep(14, 60, dist).oneMinus()
   const N1 = texture(nt, p.xz.mul(.011)), N2 = texture(nt, p.xz.mul(.083)), N3 = texture(nt, p.xz.mul(.9)), uv = vec2(lat, s)
-  const A = texture(base.c, uv.mul(.23)).rgb, A2 = texture(base.c, uv.yx.mul(.071)).rgb, An = texture(base.n, uv.mul(.45)).rgb, F = texture(fine.n, uv.mul(.8)).rgb, C = texture(crack.c, uv.mul(vec2(.18, .11)).add(vec2(N1.r.mul(.1), 0))).rgb, Cn = texture(crack.n, uv.mul(vec2(.18, .11)).add(vec2(N1.r.mul(.1), 0))).rgb
+  const A = texture(base.c, uv.mul(.23)).rgb, A2 = texture(base.c, uv.yx.mul(.071)).rgb, An = texture(base.n, uv.mul(.45)).rgb, F = texture(fine, uv.mul(.8)).rgb, C = texture(crack.c, uv.mul(vec2(.18, .11)).add(vec2(N1.r.mul(.1), 0))).rgb, Cn = texture(crack.n, uv.mul(vec2(.18, .11)).add(vec2(N1.r.mul(.1), 0))).rgb
   let c = mix(A2, A, near.mul(.6).add(.25)).mul(vec3(.36, .365, .38)); const crackW = smoothstep(.42, .66, N1.g).mul(.85); c = mix(c, C.mul(vec3(.62, .62, .64)), crackW)
   // Polished wheel paths, oil line and resurfacing joints.
   const lane = t.half / 2, x = abs(abs(lat).sub(lane)), wheel = smoothstep(.55, .1, abs(x.sub(.82))), oil = smoothstep(.5, 0, x).mul(.12); c = c.mul(wheel.mul(-.13).add(1)).mul(oil.oneMinus()).mul(N1.r.mul(.34).add(.8)).mul(N2.r.mul(.18).add(.9))

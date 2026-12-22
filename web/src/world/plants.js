@@ -24,8 +24,14 @@ function treeGeometry(meta, buf) {
   // three still wants a position attribute for draw counts and bounds.
   for (const x of [g, w]) { x.setAttribute('position', x.attributes.pos4); x.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6) } return { g, w }
 }
-export async function buildPlants(scene, ter, tier, blocked = () => false, season = 'summer', share = 1) {
-  const t = ter.track, base = FLORA[t.district.key], f0 = { ...base, density: base.density * share }, f = season === 'winter' ? { ...f0, mix: [['firA', .55], ['firB', .45]], tint: [.85, .95, .95] } : season === 'autumn' && t.district.key === 'summit' ? { ...f0, mix: [['broad', .52], ['firA', .26], ['firB', .22]] } : f0, meta = await json('trees/trees.json'), kinds = [...f.mix, ...f.bush].map(k => k[0]), group = new THREE.Group(), rnd = random(500 + t.id), o = {}
+export async function plantAssets(t, season = 'summer', share = 1) {
+  const base = FLORA[t.district.key], f0 = { ...base, density: base.density * share }, f = season === 'winter' ? { ...f0, mix: [['firA', .55], ['firB', .45]], tint: [.85, .95, .95] } : season === 'autumn' && t.district.key === 'summit' ? { ...f0, mix: [['broad', .52], ['firA', .26], ['firB', .22]] } : f0
+  const kinds = [...f.mix, ...f.bush].map(k => k[0])
+  const [meta, ...trees] = await Promise.all([json('trees/trees.json'), ...kinds.map(k => Promise.all([binary(`trees/${k}.bin`), load(`trees/${k}-leaf.webp`, { srgb: true, repeat: false }), load(`trees/${k}-far.webp`, { srgb: true, repeat: false }), load(`trees/${k}-bark.webp`, { srgb: true })]))])
+  return { f, kinds, meta, trees, season }
+}
+export function buildPlants(scene, ter, tier, blocked = () => false, { f, kinds, meta, trees, season }) {
+  const t = ter.track, group = new THREE.Group(), rnd = random(500 + t.id), o = {}
   const lists = Object.fromEntries(kinds.map(k => [k, []])), pick = m => { let r = rnd(); for (const [k, w] of m) if ((r -= w) <= 0) return k; return m[0][0] }, city = t.district.key === 'city'
   const place = (k, x, z, s, sink = .08) => { const y = ter.height(x, z); if (ter.b.sea && y < 1.6) return; const e = 1.2, sl = Math.hypot(ter.height(x + e, z) - ter.height(x - e, z), ter.height(x, z + e) - ter.height(x, z - e)) / (2 * e); if (sl > .85) return; lists[k].push([x, y - sink * s, z, s, rnd() * 6.283, .86 + rnd() * .28]) }
   // Forest in noise-shaped stands, thicker beside the road so it encloses the drive.
@@ -38,9 +44,9 @@ export async function buildPlants(scene, ter, tier, blocked = () => false, seaso
   for (let k = 0; k < t.count; k += tier.small ? 3 : 2) for (const side of [-1, 1]) { if (rnd() < .5 * Math.min(1.2, f.density + .2) && !city) { const l = side * (t.half + 4.2 + rnd() ** 1.4 * 11), p = t.point(k * t.step, l); if (!blocked(p.px, p.pz, Math.abs(l) - t.half)) place(pick(f.bush), p.px, p.pz, .5 + rnd() * .7) } }
   for (const [x, z, sc] of t.trees || []) { const y = ter.height(x, z); lists[f.mix[0][0]].push([x, y, z, sc, rnd() * 6.283, .86 + rnd() * .28]) }
   const near = [], stats = {}, leafTint = k => { const leafy = !/fir|bush/.test(k); return vec3(...(season === 'autumn' && leafy ? { broad: [2.5, .95, .3], oakA: [2.3, 1.25, .35], oakB: [2, .7, .3] }[k] : season === 'spring' && k === 'broad' ? [2.6, 1.55, 2.1] : season === 'spring' ? [1.1, 1.18, .8] : f.tint)) }
-  await Promise.all(kinds.map(async k => {
+  kinds.forEach((k, i) => {
     const L = lists[k], M = meta[k], tint = leafTint(k); stats[k] = L.length; if (!L.length) return
-    const [buf, leaf, far, bark] = await Promise.all([binary(`trees/${k}.bin`), load(`trees/${k}-leaf.webp`, { srgb: true, repeat: false }), load(`trees/${k}-far.webp`, { srgb: true, repeat: false }), load(`trees/${k}-bark.webp`, { srgb: true })]), bush = k.startsWith('bush'), reach = bush ? tier.near * .7 : tier.near, { g, w } = treeGeometry(M, buf), cap = Math.min(L.length, tier.small ? (bush ? 260 : 150) : bush ? 300 : 130)
+    const [buf, leaf, far, bark] = trees[i], bush = k.startsWith('bush'), reach = bush ? tier.near * .7 : tier.near, { g, w } = treeGeometry(M, buf), cap = Math.min(L.length, tier.small ? (bush ? 260 : 150) : bush ? 300 : 130)
     const A = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); A.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage)
     const parts = [[g, true], [w, false]].map(([geo, leaves]) => {
       const ig = new THREE.InstancedBufferGeometry(); ig.index = geo.index; for (const n in geo.attributes) ig.setAttribute(n, geo.attributes[n]); ig.setAttribute('ia', A); ig.setAttribute('ib', B); ig.instanceCount = 0; ig.boundingSphere = geo.boundingSphere
@@ -64,7 +70,7 @@ export async function buildPlants(scene, ter, tier, blocked = () => false, seaso
     mat.maskNode = tx.a.greaterThan(.4).and(dither().lessThanEqual(fd)); if (tier.small) mat.maskShadowNode = tx.a.greaterThan(.4); const al = tx.rgb.mul(tint).mul(varying(b.y)), up = pc.y; mat.colorNode = vec4(al.mul(smoothstep(0, .55, up).mul(.5).add(.5)), 1); mat.emissiveNode = through(al, .2)
     const rr = varying(right), tt = varying(vec3(to.x, 0, to.y)), nx = pc.x.mul(2).sub(1); mat.normalNode = transformNormalToView(normalize(rr.mul(nx.mul(.9)).add(tt.mul(.55)).add(vec3(0, up.mul(.9).add(.15), 0))))
     mat.userData.plant = true; mat.userData.snow = smoothstep(.015, .11, tx.g.add(up.mul(.03))).mul(.6); const m = new THREE.Mesh(q, mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; group.add(m)
-  }))
+  })
   scene.add(group); let lx = 1e9, lz = 1e9
   const update = cam => { eye.value.copy(cam); if ((cam.x - lx) ** 2 + (cam.z - lz) ** 2 < 16) return; lx = cam.x; lz = cam.z; for (const n of near) { const c = []; for (const e of n.L) { const d = (e[0] - lx) ** 2 + (e[2] - lz) ** 2; if (d < (n.reach + 5) ** 2) c.push([d, e]) } c.sort((a, b) => a[0] - b[0]); const k = Math.min(n.cap, c.length); for (let i = 0; i < k; i++) { const e = c[i][1]; n.A.array.set([e[0], e[1], e[2], e[3]], i * 4); n.B.array.set([e[4], e[5], 0, 0], i * 4) } n.A.needsUpdate = n.B.needsUpdate = true; n.parts.forEach(p => p.instanceCount = k) } }
   return { group, update, lists, stats }
