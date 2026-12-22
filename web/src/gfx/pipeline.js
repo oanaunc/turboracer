@@ -43,6 +43,8 @@ export function createPipeline(renderer, scene, camera, cond = {}) {
     return vec4(select(sky, c, mix(c, haze, f)), 1)
   })()
   const resolved = taau(rtt(lit, null, null, { resolutionScale: tier.scale, depthBuffer: false }), depth, vel, camera), tex = resolved.getTextureNode()
+  // Earlier frames are always reused and kept honest by colour clipping alone. The stock "thin feature lock" held stale pixels on the car: dashed edges and smears.
+  resolved.depthThreshold = -1; resolved.edgeDepthDiff = -1
   const moved = Fn(() => {
     // Streaks lengthen toward the frame edge; the car itself has almost no screen velocity.
     const st = screenUV, v = vel.sample(st).xy.mul(vec2(.5, -.5)).mul(u.blur), l = length(v), k = v.mul(min(float(.055).div(l.max(1e-5)), 1)), n = interleavedGradientNoise(screenCoordinate.xy).sub(.5), acc = vec3(0).toVar(), w = float(0).toVar(), N = tier.blur
