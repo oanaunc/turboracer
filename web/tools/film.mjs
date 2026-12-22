@@ -1,17 +1,23 @@
 // node tools/film.mjs OUTDIR W H FPS shot.json: films the game frame by frame, so the result is smooth however heavy the scene is.
 // A shot is { q: "track=0&car=5", wait: seconds driven before filming, at: or metres past the track's special moment, time: seconds, from: { orbit, h, dist }, to: { ... } }.
+// Also: slow: .3 films in slow motion, hud: 1 keeps the race display, crash: 1 keeps damage, act: [[seconds, 'code using g']] stages something in the race, garage: CAR films the workshop (even: 1 at one steady speed, for loops) with from/to { yaw, h, dist, y, side, fov }.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 const [out, w, h, fps, file] = process.argv.slice(2), shots = JSON.parse(fs.readFileSync(file)), W = +w, H = +h, F = +fps, SUB = Math.max(1, Math.round(60 / F))
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] })
-fs.mkdirSync(out, { recursive: true })
+fs.mkdirSync(out, { recursive: true }); const drive = [] // what the car does in each frame, for the sound
 for (const [i, s] of shots.entries()) {
   const p = await b.newPage({ viewport: { width: W, height: H } }); p.on('pageerror', e => console.log('PAGE', String(e).slice(0, 300)))
-  await p.goto(`http://127.0.0.1:4390/?clean=1&auto=1&${s.q}`); await p.waitForFunction('window.ready', null, { timeout: 90000 })
-  await p.evaluate(async ({ s, step }) => { const g = window.game; g.renderer.setAnimationLoop(null); await new Promise(r => setTimeout(r, 200)); g.V.pace = () => {}; g.now = performance.now(); Object.assign(g.aim, s.from); g.damage.repair(); g.damage.dent = () => {}; g.go = n => { for (let k = 0; k < n; k++) g.frame(g.now += step) }; const L = g.track.length, near = () => ((g.me.s - g.moment?.s) % L + L * 1.5) % L - L / 2; for (let k = 0; s.at == null ? k < (s.wait || 4) * 1000 / step : k < 6e4 / step && near() < s.at; k += 4) { g.go(4); await new Promise(requestAnimationFrame) } }, { s, step: 1000 / F / SUB })
+  if (s.garage != null) {
+    await p.addInitScript(c => localStorage.setItem('afterlight.save', JSON.stringify({ owned: [7, c], open: [0], car: c, opened: 2 })), s.garage); await p.goto('http://127.0.0.1:4390/?quality=ultra'); await p.waitForFunction('window.ready', null, { timeout: 90000 }); await p.evaluate(() => { game.menu.garage(); const c = game.camera, face = c.lookAt; c.lookAt = v => { const a = window.shot; if (!a) return face.call(c, v); if (c.fov !== a.fov) { c.fov = a.fov; c.updateProjectionMatrix() } const s = Math.sin(a.yaw), k = Math.cos(a.yaw); c.position.set(s * a.dist - k * a.side, a.h, k * a.dist + s * a.side); face.call(c, v.set(-k * a.side, a.y, s * a.side)) } }); await p.addStyleTag({ content: '#ui,#ui *{visibility:hidden!important}' }); await p.evaluate(a => { window.shot = a }, s.from); await p.waitForTimeout(4000)
+    const n = Math.round(s.time * F); for (let k = 0; k < n; k++) { await p.evaluate(async ({ s, u }) => { const e = s.even ? u : u * u * (3 - 2 * u), a = {}; for (const c in s.from) a[c] = s.from[c] + ((s.to[c] ?? s.from[c]) - s.from[c]) * e; window.shot = a; for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame) }, { s, u: n > 1 ? k / (n - 1) : 0 }); drive.push(null); await p.screenshot({ path: `${out}/${i}-${String(k).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 95 }) }
+    console.log('shot', i, n, 'frames'); await p.close(); continue
+  }
+  const slow = s.slow || 1, sub = Math.max(1, Math.ceil(SUB * slow)); await p.goto(`http://127.0.0.1:4390/?${s.hud ? '' : 'clean=1&'}auto=1&quality=ultra&${s.q}`); await p.waitForFunction('window.ready', null, { timeout: 90000 })
+  await p.evaluate(async ({ s, step }) => { const g = window.game; g.renderer.setAnimationLoop(null); await new Promise(r => setTimeout(r, 200)); g.V.pace = () => {}; g.now = performance.now(); Object.assign(g.aim, s.from); if (!s.crash) { g.damage.repair(); g.damage.dent = () => {} } g.go = n => { for (let k = 0; k < n; k++) g.frame(g.now += step) }; const L = g.track.length, near = () => ((g.me.s - g.moment?.s) % L + L * 1.5) % L - L / 2; for (let k = 0; s.at == null ? k < (s.wait || 4) * 1000 / step : k < 6e4 / step && near() < s.at; k += 4) { g.go(4); await new Promise(requestAnimationFrame) } }, { s, step: 1000 / F / SUB })
   const n = Math.round(s.time * F); for (let k = 0; k < n; k++) {
-    await p.evaluate(async ({ s, u, SUB }) => { const g = window.game, e = u * u * (3 - 2 * u); for (const c in s.from) g.aim[c] = s.from[c] + (s.to[c] - s.from[c]) * e; g.go(SUB); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))) }, { s, u: n > 1 ? k / (n - 1) : 0, SUB })
+    await p.evaluate(async ({ s, u, sub, step }) => { const g = window.game, e = u * u * (3 - 2 * u), go = n => { for (let k = 0; k < n; k++) g.frame(g.now += step) }; for (const c in s.from) g.aim[c] = s.from[c] + (s.to[c] - s.from[c]) * e; for (const q of s.act || []) if (u * s.time >= q[0] && !(window.did ||= new Set()).has(q[0])) { window.did.add(q[0]); new Function('g', q[1])(g) } go(sub); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))) }, { s, u: n > 1 ? k / (n - 1) : 0, sub, step: 1000 / F / sub * slow }); drive.push([...await p.evaluate(() => { const d = game.me; return [+(d.rpm || 0).toFixed(3), d.boost ? 1 : 0, d.drift ? Math.min(1, Math.abs(d.slip) * 2.5) : 0, +Math.abs(d.speed).toFixed(1)] }), slow])
     await p.screenshot({ path: `${out}/${i}-${String(k).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 95 }) }
   console.log('shot', i, n, 'frames'); await p.close()
 }
-await b.close()
+await b.close(); fs.writeFileSync(`${out}/drive.json`, JSON.stringify(drive))

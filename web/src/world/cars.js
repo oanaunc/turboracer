@@ -6,10 +6,10 @@ import { model } from '../gfx/assets.js'
 import { noiseTexture } from '../gfx/noise.js'
 import { join } from './join.js'
 // Swap a body by changing one entry here; every file uses the same nodes and material names.
-export const BODIES = { MuscleGT: 'muscle', SportsCoupe: 'coupe', ConceptGT: 'gt', Roadster: 'coupe', Hyper: 'gt', RivalPickup: 'pickup', LuxurySedan: 'sedan', Type4: 'type4', Trial: 'trial', Curve: 'curve', Retro: 'retro', Ruby: 'ruby', Copper: 'copper', Dusk: 'dusk', Aurora: 'aurora', Speedster: 'speedster' }
+export const BODIES = { MuscleGT: 'muscle', SportsCoupe: 'coupe', ConceptGT: 'gt', Roadster: 'coupe', Hyper: 'gt', RivalPickup: 'pickup', LuxurySedan: 'sedan', Type4: 'type4', Trial: 'trial', Curve: 'curve', Retro: 'retro', Ruby: 'ruby', Copper: 'copper', Dusk: 'dusk', Aurora: 'aurora', Speedster: 'speedster', Spectre: 'spectre' }
 // Bodies that arrive textured. Store builds use a car's `safe` body while its shape is still too close to a real one.
-const TEXTURED = new Set(['trial', 'curve', 'retro', 'ruby', 'copper', 'dusk', 'aurora', 'speedster']), STORE = !!import.meta.env?.VITE_STORE
-const PLACE = { type4: 'cars', dusk: 'cars', aurora: 'cars', speedster: 'cars' }
+const TEXTURED = new Set(['trial', 'curve', 'retro', 'ruby', 'copper', 'dusk', 'aurora', 'speedster', 'spectre']), STORE = !!import.meta.env?.VITE_STORE
+const PLACE = { type4: 'cars', dusk: 'cars', aurora: 'cars', speedster: 'cars', spectre: 'cars' }
 const P = o => new THREE.MeshPhysicalNodeMaterial(o)
 const shared = {}
 // A soft light from above and behind the camera that only the cars feel; set once per track.
@@ -48,7 +48,7 @@ const cells = q => { const f = fract(q.mul(70)).sub(.5), d = f.length(); return 
 function rear(size) { const m = P({ color: 0x3a0203, roughness: .08, clearcoat: 1, clearcoatRoughness: .02 }), k = uniform(.55), face = saturate(dot(normalView, positionViewDirection)); m.emissiveNode = vec3(1, .035, .02).mul(k).mul(cells(positionGeometry.xy.mul(size))).mul(face.mul(.6).add(.4)); m.userData = { level: k }; return m }
 // A festival number plate, set into whichever part of the tail is flattest.
 export const seats = { ...SEATS }
-const PLATES = ['AF 247', 'LX 019', 'RF 308', 'GT 552', 'VN 731', 'KM 164', 'SO 905', 'NC 486'], plates = {}; const HEIGHT = { coupe: .47, retro: .42, ruby: .43, pickup: .66, dusk: .66, aurora: .63, speedster: .52 }
+const PLATES = ['AF 247', 'LX 019', 'RF 308', 'GT 552', 'VN 731', 'KM 164', 'SO 905', 'NC 486'], plates = {}; const HEIGHT = { coupe: .47, retro: .42, ruby: .43, pickup: .66, dusk: .66, aurora: .63, speedster: .52, spectre: .63 }
 function plateMaterial(n) {
   if (plates[n]) return plates[n]; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = 128; g.fillStyle = '#a9aba6'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#23262a'; g.lineWidth = 5; g.beginPath(); g.roundRect(7, 7, 498, 114, 14); g.stroke(); g.fillStyle = '#1b3f9c'; g.fillRect(10, 10, 50, 108); g.fillStyle = '#ffd21f'; g.font = 'italic 800 40px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('A', 35, 88); g.fillStyle = '#15181b'; g.font = '800 104px "Barlow Condensed", sans-serif'; g.fillText(PLATES[n], 285, 70); for (const x of [78, 492]) { g.beginPath(); g.arc(x, 64, 5, 0, 7); g.fillStyle = '#7c8085'; g.fill() }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = plates[n] = P({ map: t, roughness: .38, metalness: .1, clearcoat: .35 }); return m
@@ -66,8 +66,9 @@ function dress(o, own, make, seen) {
     m = new THREE.MeshPhysicalNodeMaterial(); for (const k in src) if (!['uuid', 'type', 'id', 'version'].includes(k) && !k.startsWith('_') && typeof src[k] !== 'function' && !/^is[A-Z]/.test(k)) m[k] = src[k]
     const tail = own.stop ||= uniform(1.6), beam = own.beam ||= uniform(1.6), e = src.emissiveMap ? texture(src.emissiveMap).rgb : n === 'HeadLight' ? vec3(.9, .95, 1) : vec3(1, .016, .01), red = src.emissiveMap ? smoothstep(.05, .3, e.r.sub(max(e.g, e.b))) : float(n === 'HeadLight' ? 0 : 1); m.emissiveNode = e.mul(mix(beam, tail.mul(src.emissiveMap ? cells(positionGeometry.xy.mul(o.matrixWorld.getMaxScaleOnAxis())) : pow(saturate(dot(normalView, positionViewDirection)), 5).mul(2.4).add(.06)), red)); if (!src.emissiveMap && n !== 'HeadLight') { m.color.setRGB(.05, .001, .001); m.roughness = .12 }
   }
-  // Panel gaps lie right on the paint.
-  if (n === 'PanelGap') { m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4 }
+  // The race car's lime stripes are a second paint, lit like the first; they and the panel gaps lie right on the body.
+  if (n === 'CarPaintAccent') { m = paint('#AAE71C', 'matte'); m.color.set('#AAE71C'); m.roughness = .34; m.clearcoat = .7; m.clearcoatRoughness = .02; m.side = THREE.DoubleSide }
+  if (n === 'PanelGap' || n === 'CarPaintAccent') { const k = n === 'PanelGap' ? -4 : -14; m.polygonOffset = true; m.polygonOffsetFactor = k; m.polygonOffsetUnits = k }
   o.material = m; seen.set(n, m)
 }
 export const reflective = new Set()
