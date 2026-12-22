@@ -47,6 +47,12 @@ export function createPipeline(renderer, scene, camera, cond = {}, map = null) {
       })
       c.addAssign(sum.mul(.02 * cond.mist))
     }
+    // The menu scenes describe their own lit air: light scattered toward the eye at a point.
+    if (cond.air) {
+      const wa = u.world.mul(vec4(view, 1)).xyz, da = wa.sub(u.eye).div(dist.max(.001)), end = min(dist, cond.reach || 30), N = tier.small ? 9 : 18, jit = fract(interleavedGradientNoise(screenCoordinate.xy).add(fract(time.mul(7.77)))), sum = vec3(0).toVar()
+      Loop({ start: int(0), end: int(N), type: 'int', condition: '<' }, ({ i }) => { sum.addAssign(cond.air(u.eye.add(da.mul(end.mul(float(i).add(jit)).div(N))))) })
+      c.assign(c.mul(exp(end.mul(-(cond.dim || 0)))).add(sum.mul(end).div(N)))
+    }
     // Height-weighted haze with forward scattering toward the sun.
     const wp = u.world.mul(vec4(view, 1)).xyz, dir = wp.sub(u.eye).div(dist.max(.001)), mid = max(wp.y.add(u.eye.y).mul(.5).sub(u.base), 0), od = max(dist.sub(28), 0).mul(u.density).mul(exp(mid.negate().div(u.height))), bank = texture(noiseTexture(), wp.xz.mul(.0035).add(time.mul(.002))).g.mul(1.5).add(.2), low = max(dist.sub(14), 0).min(900).mul(u.layer).mul(exp(max(min(wp.y, u.eye.y).add(max(wp.y.sub(u.eye.y), 0).mul(.3)).sub(u.base), 0).div(u.layerHeight).negate())).mul(bank), f = exp(od.add(low).negate()).oneMinus(), g = pow(saturate(dot(dir, u.sun)), 7), haze = mix(u.fog, u.glow.mul(length(u.fog)).mul(1.5), g.mul(.75))
     return vec4(select(sky, c, mix(c, haze, f)), 1)
