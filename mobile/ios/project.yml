@@ -1,7 +1,7 @@
 name: Afterlight
 options:
   bundleIdPrefix: com.oanarinaldi
-  deploymentTarget: { iOS: '17.0' }
+  deploymentTarget: { iOS: '26.0' } # WebGPU in web views; older systems take about a minute to prepare a track
 settings:
   base:
     SWIFT_VERSION: '5.0'
