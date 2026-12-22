@@ -1,8 +1,9 @@
 import { cars, STARTER } from './data.js'
 import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKILL_PER, DAILY, TUNE_STEP, PAR, DRIFT_STARS } from './prices.js'
 export { DAILY }
-const KEY = 'afterlight.save', first = { credits: START, owned: [STARTER], open: [0], car: STARTER, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h' }
-let data; try { data = { ...first, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { data = { ...first } }
+const KEY = 'afterlight.save', first = { credits: START, owned: [STARTER], open: [0], car: STARTER, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h', opened: 0 }
+// The opening scene is for people who have never played.
+let data; try { const old = localStorage.getItem(KEY); data = { ...first, opened: old ? 2 : 0, ...JSON.parse(old || '{}') } } catch { data = { ...first } }
 // Players from before the Meridian was the free car get it too, and keep what they own.
 if (!data.owned.includes(STARTER)) { data.owned = [STARTER, ...data.owned]; if (data.car === 0) data.car = STARTER }
 if (!cars[data.car]) data.car = STARTER

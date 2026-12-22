@@ -3,7 +3,7 @@ import { Wreck } from './wreck.js'
 import { random } from './track.js'
 export const MODES = {
   circuit: { name: 'Circuit', line: '3 laps, 7 rivals', laps: 3, rivals: 7 }, sprint: { name: 'Time attack', line: '2 laps against the clock', laps: 2, rivals: 0 }, drift: { name: 'Drift run', line: '1 lap, highest score', laps: 1, rivals: 0 },
-  elimination: { name: 'Elimination', line: 'Last place is out every 20 seconds', laps: 9, rivals: 7 }, knockdown: { name: 'Knockdown', line: 'Wreck 3 rivals in 3 laps', laps: 3, rivals: 7 }, duel: { name: 'Duel', line: '3 laps against the district champion', laps: 3, rivals: 1 }, free: { name: 'Free drive', line: 'No clock, no rivals', laps: Infinity, rivals: 0 }
+  elimination: { name: 'Elimination', line: 'Last place is out every 20 seconds', laps: 9, rivals: 7 }, knockdown: { name: 'Knockdown', line: 'Wreck 3 rivals in 3 laps', laps: 3, rivals: 7 }, duel: { name: 'Duel', line: '3 laps against the district champion', laps: 3, rivals: 1 }, opening: { name: 'First drive', line: 'A night on loan', laps: Infinity, rivals: 3, length: 2100, roll: 44 }, free: { name: 'Free drive', line: 'No clock, no rivals', laps: Infinity, rivals: 0 }
 }
 export const NAMES = ['Mika', 'Sol', 'Juno', 'Dario', 'Wren', 'Kaito', 'Ines', 'Bruno', 'Tova', 'Rafa', 'Lior', 'Nadia']
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -11,9 +11,11 @@ export const WRECK_WALL = 15, WRECK_CAR = 15, LIFT = 2.8
 export class Race {
   // cars: specs, player first. on(event, data) reports crashes, laps, finishes and countdown ticks.
   constructor(track, ter, cars, { mode = 'circuit', laps, on = () => {}, seed = 7, start } = {}) {
-    const M = MODES[mode]; Object.assign(this, { track, mode, on, laps: laps ?? M.laps, time: 0, clock: -3.6, state: 'grid', score: 0, chain: 0, multi: 1, hold: 0, knocked: 0, nextOut: 20, slow: 0, got: 0 }); this.chips = mode === 'free' ? [] : this.scatter(); const r = random(seed + track.id * 13), n = cars.length
+    const M = MODES[mode]; Object.assign(this, { track, mode, on, laps: laps ?? M.laps, time: 0, clock: -3.6, state: 'grid', score: 0, chain: 0, multi: 1, hold: 0, knocked: 0, nextOut: 20, slow: 0, got: 0 }); this.chips = mode === 'free' || M.roll ? [] : this.scatter(); const r = random(seed + track.id * 13), n = cars.length
     this.cars = cars.map((spec, i) => { const d = new Driver(track, ter, spec), slot = i ? i - 1 : n - 1, L = track.length; d.place(start != null ? start : ((L - 9 - slot * 8.5) % L + L) % L, start != null ? 2.4 : slot % 2 ? 2.6 : -2.6); return { d, spec, i, player: !i, name: i ? NAMES[(i * 5 + track.id * 3) % 12] : 'You', lap: 0, best: 0, lapAt: 0, last: 0, done: 0, out: false, wreck: null, ghost: 0, line: (r() - .5) * track.half, want: 0, skill: .93 + r() * .09, react: r() * .35, stuck: 0, place: i + 1 } })
-    if (mode === 'free') { this.state = 'race'; this.clock = 0 } this.me = this.cars[0]; this.rank()
+    // A rolling start: everyone is already at speed, the rivals strung out ahead.
+    if (M.roll) for (const c of this.cars) { const d = c.d; d.place((start + c.i * 34) % track.length, c.i ? (c.i % 2 ? 2.4 : -2.4) : 0); d.vx = Math.sin(d.yaw) * (d.speed = M.roll); d.vz = Math.cos(d.yaw) * M.roll; d.progress = start + c.i * 34; c.react = 0 } this.from = start || 0; this.until = M.length || 0
+    if (mode === 'free' || M.roll) { this.state = 'race'; this.clock = 0 } this.me = this.cars[0]; this.rank()
   }
   // Twelve memory chips from the father's notebook, spread over a lap; each one also refills nitro.
   scatter() { const t = this.track, L = t.length; return Array.from({ length: 12 }, (_, i) => { const s = (L * (i + 1) / 13 + 30) % L, p = t.point(s, (i % 3 - 1) * t.half * .5); return { s, x: p.px, y: p.py, z: p.pz, got: false } }) }
@@ -31,6 +33,7 @@ export class Race {
     return { steer: clamp(-e * 3.2, -1, 1), gas: d.speed < v ? 1 : 0, brake: d.speed > v + 2.5 ? clamp((d.speed - v) / 9, .25, 1) : 0, hand: false, nitro: gap < -30 && Math.abs(bend) < .003 }
   }
   crash(c, hit, force, by) {
+    if (this.until && c.player) return // nobody's first minute ends on its roof
     if (c.wreck || c.ghost > 0 || c.out) return; c.wreck = new Wreck(c.d, hit, force); c.at = c.d.s; this.on('wreck', { c, hit, force, by }); if (c.player) { this.slow = .9; this.chain = 0; this.multi = 1 } else if (by?.player) { this.knocked++; this.add(1500, 'TAKEDOWN'); if (this.mode === 'knockdown' && this.knocked >= 3) this.finish(this.me) }
   }
   reset(c) { const d = c.d, p = d.progress, nitro = d.nitro, s = c.wreck ? c.wreck.s : d.s, o = {}; let ds = ((s - d.s + this.track.length * 1.5) % this.track.length) - this.track.length / 2; const wreck = c.wreck; c.wreck = null; let lat = 0; for (const l of [0, 3, -3]) if (!this.cars.some(e => e !== c && !e.wreck && Math.abs(((e.d.s - s + this.track.length * 1.5) % this.track.length) - this.track.length / 2) < 7 && Math.abs(e.d.lat - l) < 2.4)) { lat = l; break }
@@ -43,8 +46,9 @@ export class Race {
       if (c.out) continue; c.ghost = Math.max(0, c.ghost - dt); const d = c.d
       if (c.wreck) { const w = c.wreck; w.step(dt, this.track, this.limit); for (const h of w.hits) this.on('scrape', { c, ...h }); [d.x, d.y, d.z] = w.origin(); if (w.t > LIFT + (c.player ? 0 : .4) || (w.rest > .5 && w.t > 1.5)) this.reset(c); continue }
       let inp = !go ? idle : c.player && !c.done ? input : this.drive(c, dt); if (c.done) inp = { ...inp, gas: d.speed > 26 ? 0 : inp.gas, nitro: false }; if (go && !c.player && this.clock < c.react) inp = idle
-      for (let i = 0; i < 2; i++) { const was = d.impact, vx = d.vx, vz = d.vz; d.step(dt / 2, inp); if (d.impact > was + .02) { const f = this.track.frame(d.s, {}), sg = Math.sign(d.lat), force = d.impact * 14, hit = [-f.rx * sg, 0, -f.rz * sg], real = Math.max(force, Math.abs((vx * f.rx + vz * f.rz))); this.on('bump', { c, hit, force: real }); if (c.player && this.chain && real > 5) { this.chain = 0; this.multi = 1; this.on('lost', {}) } if (real > WRECK_WALL) { d.vx = vx; d.vz = vz; this.crash(c, hit, real) ; break } } }
+      for (let i = 0; i < 2; i++) { const was = d.impact, vx = d.vx, vz = d.vz; d.step(dt / 2, inp); if (d.impact > was + .02) { const f = this.track.frame(d.s, {}), sg = Math.sign(d.lat), force = d.impact * 14, hit = [-f.rx * sg, 0, -f.rz * sg], real = Math.max(force, Math.abs((vx * f.rx + vz * f.rz))); this.on('bump', { c, hit, force: real }); if (c.player && this.chain && real > 5) { this.chain = 0; this.multi = 1; this.on('lost', {}) } if (real > WRECK_WALL && !(this.until && c.player)) { d.vx = vx; d.vz = vz; this.crash(c, hit, real) ; break } } }
       if (go && !c.player && !c.done) { c.stuck = d.speed < 4 ? c.stuck + dt : 0; if (c.stuck > 2.5) this.reset(c) }
+      if (this.until && c.player && !c.done && d.progress - this.from >= this.until) this.finish(c)
       const lap = Math.floor(d.progress / this.track.length); if (go && lap > c.lap) { c.lap = lap; const t = this.clock - c.lapAt; c.lapAt = this.clock; c.last = t; if (!c.best || t < c.best) c.best = t; this.on('lap', { c, lap, t }); if (lap >= this.laps) this.finish(c) }
     }
     this.touch(dt); this.rank(); if (this.state === 'race') { this.skills(dt); this.collect() }
