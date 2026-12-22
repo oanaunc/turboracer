@@ -24,7 +24,7 @@ export class Race {
       // Same line and closing: match the car ahead before contact. Leave a little nerve against the player.
       if (gap > 0 && Math.abs(e.d.lat - d.lat) < 2.1) { const vs = e.wreck ? 0 : Math.max(0, e.d.speed); block = Math.min(block, Math.sqrt(vs * vs + 2 * (e.player ? 16 : 12) * Math.max(0, gap - 5.2))) } }
     c.want += (clamp(want, -room, room) - c.want) * Math.min(1, dt * 1.6); const f = t.frame(d.s + ahead, o), a = Math.atan2(f.x + f.rx * c.want - d.x, f.z + f.rz * c.want - d.z), e = wrap(a - d.yaw); let v = Math.min(this.pace(c), block), gap = d.progress - me.progress, band = this.mode === 'free' ? 0 : clamp(-gap / 260, -.09, .1); d.top = c.spec.speed * 1.22 * (c.skill + band)
-    const drift = d.lat + (d.vx * f.rx + d.vz * f.rz) * .55; if (Math.abs(drift) > t.half + .3) v = Math.min(v, d.speed * .8)
+    const drift = d.lat + (d.vx * f.rx + d.vz * f.rz) * .55; if (Math.abs(drift) > t.half + .3) v = Math.min(v, Math.max(10, d.speed * .8))
     return { steer: clamp(-e * 3.2, -1, 1), gas: d.speed < v ? 1 : 0, brake: d.speed > v + 2.5 ? clamp((d.speed - v) / 9, .25, 1) : 0, hand: false, nitro: gap < -30 && Math.abs(bend) < .003 }
   }
   crash(c, hit, force, by) {

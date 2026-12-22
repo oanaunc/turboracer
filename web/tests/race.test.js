@@ -25,3 +25,7 @@ test('a wreck has a speed from the very first frame, before it is stepped', asyn
   const { Wreck } = await import('../src/wreck.js'), w = new Wreck({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, rate: 0, vx: 0, vz: 40, s: 0 }, [1, 0, 0], 30)
   assert.ok(Number.isFinite(w.speed) && w.speed >= 40)
 })
+
+test('a car that has run wide drives itself back on to the road', () => {
+  const t = new Track(13), r = new Race(t, null, [cars[7]], { mode: 'free', start: 212 }), d = r.me.d; d.place(212, t.half + 2); run(r, 6, race => race.drive(race.me, 1 / 60)); assert.ok(d.speed > 10 && Math.abs(d.lat) < t.half, `speed ${d.speed}, lateral ${d.lat}`)
+})
