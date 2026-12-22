@@ -6,6 +6,8 @@ export const MODES = {
   elimination: { name: 'Elimination', line: 'Last place is out every 20 seconds', laps: 9, rivals: 7 }, knockdown: { name: 'Knockdown', line: 'Wreck 3 rivals in 3 laps', laps: 3, rivals: 7 }, duel: { name: 'Duel', line: '3 laps against the district champion', laps: 3, rivals: 1 }, opening: { name: 'First drive', line: 'A night on loan', laps: Infinity, rivals: 3, length: 2100, roll: 44 }, free: { name: 'Free drive', line: 'No clock, no rivals', laps: Infinity, rivals: 0 }
 }
 export const NAMES = ['Mika', 'Sol', 'Juno', 'Dario', 'Wren', 'Kaito', 'Ines', 'Bruno', 'Tova', 'Rafa', 'Lior', 'Nadia']
+// How much a rival who is far ahead slows for corners, on top of easing off on the straights.
+const EASE = 1
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export const WRECK_WALL = 15, WRECK_CAR = 15, LIFT = 2.8
 export class Race {
@@ -28,7 +30,8 @@ export class Race {
     for (const e of this.cars) { if (e === c || e.out || c.ghost > 0) continue; const gap = ((e.d.s - d.s + t.length * 1.5) % t.length) - t.length / 2; if (gap > 0 && gap < 9 + Math.max(0, d.speed - e.d.speed) * 1.6 + 6 && Math.abs(e.d.lat - d.lat) < 2.5) want = e.d.lat + (e.d.lat > 0 ? -1 : 1) * 3.1
       // Same line and closing: match the car ahead before contact. Leave a little nerve against the player.
       if (gap > 0 && Math.abs(e.d.lat - d.lat) < 2.1) { const vs = e.wreck ? 0 : Math.max(0, e.d.speed); block = Math.min(block, Math.sqrt(vs * vs + 2 * (e.player ? 16 : 12) * Math.max(0, gap - 5.2))) } }
-    c.want += (clamp(want, -room, room) - c.want) * Math.min(1, dt * 1.6); const f = t.frame(d.s + ahead, o), a = Math.atan2(f.x + f.rx * c.want - d.x, f.z + f.rz * c.want - d.z), e = wrap(a - d.yaw); let v = Math.min(this.pace(c), block), gap = d.progress - me.progress, band = this.mode === 'free' ? 0 : clamp(-gap / 260, -.09, .1); d.top = c.spec.speed * 1.22 * (c.skill + band)
+    c.want += (clamp(want, -room, room) - c.want) * Math.min(1, dt * 1.6); const f = t.frame(d.s + ahead, o), a = Math.atan2(f.x + f.rx * c.want - d.x, f.z + f.rz * c.want - d.z), e = wrap(a - d.yaw); let gap = d.progress - me.progress, band = this.mode === 'free' ? 0 : clamp(-gap / 260, -.09, .1), v = Math.min(this.pace(c) * (1 + Math.min(0, band) * EASE), block); // a rival far ahead eases off in corners too, so twisty tracks stay open to the end
+     d.top = c.spec.speed * 1.22 * (c.skill + band)
     const drift = d.lat + (d.vx * f.rx + d.vz * f.rz) * .55; if (Math.abs(drift) > t.half + .3) v = Math.min(v, Math.max(10, d.speed * .8))
     return { steer: clamp(-e * 3.2, -1, 1), gas: d.speed < v ? 1 : 0, brake: d.speed > v + 2.5 ? clamp((d.speed - v) / 9, .25, 1) : 0, hand: false, nitro: gap < -30 && Math.abs(bend) < .003 }
   }

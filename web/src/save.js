@@ -1,5 +1,5 @@
 import { cars, STARTER } from './data.js'
-import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKILL_PER, DAILY, TUNE_STEP, PAR, DRIFT_STARS } from './prices.js'
+import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKILL_PER, DAILY, TUNE_MIN, TUNE_PARTS, TUNE_SPEED, PAR, DRIFT_STARS } from './prices.js'
 export { DAILY }
 const KEY = 'afterlight.save', first = { credits: START, owned: [STARTER], open: [0], car: STARTER, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h', opened: 0 }
 // The opening scene is for people who have never played.
@@ -23,7 +23,9 @@ export function reward(id, mode, r) {
   const record = !!r.best && (!was || r.best < was); if (record) data.best[key] = r.best; keep(); return { paid, stars, record, parts }
 }
 export function buy(id) { const c = cars[id]; if (data.owned.includes(id)) return true; if (data.credits < c.price) return false; data.credits -= c.price; data.owned.push(id); keep(); return true }
-// Four workshop stages a car, each worth 3 m/s of top speed and a harder launch.
-export const STAGES = 4, stage = id => data.tune[id] || 0, tuneCost = id => (stage(id) + 1) * TUNE_STEP
+// Four workshop stages a car, each worth 2 m/s of top speed and a harder launch. All four together cost as much as the car, or 2,000 for the cheapest.
+export const STAGES = 4, stage = id => data.tune[id] || 0, tuneCost = (id, n = stage(id)) => n < STAGES ? Math.round(Math.max(TUNE_MIN, cars[id].price) * TUNE_PARTS[n] / 25) * 25 : 0
 export function tune(id) { const n = tuneCost(id); if (!data.owned.includes(id) || stage(id) >= STAGES || data.credits < n) return false; data.credits -= n; data.tune[id] = stage(id) + 1; keep(); return true }
-export const tuned = (car, n = stage(car.id)) => ({ ...car, speed: car.speed + n * 3, pull: 1 + n * .045 })
+export const tuned = (car, n = stage(car.id)) => ({ ...car, speed: car.speed + n * TUNE_SPEED, pull: 1 + n * .045 })
+// Rivals gain half of what the player's car gains, so upgrades help without making races empty.
+export const answered = (car, n = stage(car.id)) => tuned(car, n / 2)

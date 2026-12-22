@@ -137,3 +137,4 @@ table { border-collapse: collapse; width: min(100%, calc(var(--p) * 640)); margi
 @media (max-aspect-ratio: 1/1) { .first .ahead { left: calc(var(--side) + var(--sl)); right: auto; width: calc(100% - var(--side) * 2) } }
 @media (prefers-reduced-motion: reduce) { .load .coast, .ask { animation: none } }
 .menu.first .earn { position: static; margin-top: calc(var(--p) * 44) } .first .earn b { margin-bottom: .2em }
+.menu.buy .title { margin-bottom: .35em } .menu.buy .deal { display: block; margin-bottom: 1.3em; max-width: 30em; line-height: 1.45 }
