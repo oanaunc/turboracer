@@ -1,3 +1,4 @@
+import { productID, known } from './products.js'
 import { cars, circuits, STARTER } from './data.js'
 import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKILL_PER, DAILY, TUNE_MIN, TUNE_PARTS, TUNE_SPEED, PAR, DRIFT_STARS } from './prices.js'
 export { DAILY }
@@ -18,7 +19,13 @@ if (!cars[data.car]) data.car = STARTER
 export const save = data; export const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(data)) } catch {} }
 export const today = () => new Date().toISOString().slice(0, 10), dailyTrack = () => Math.floor(Date.now() / 864e5) % 20, level = () => 1 + Math.floor(data.xp / 1200)
 // Tracks open in a fixed order. TEST builds can still drive the locked ones.
-export const TEST = !!import.meta.env?.DEV, isOpen = id => data.open.includes(id), nextTrack = () => ORDER.find(id => !isOpen(id)), trackCoins = id => TRACK_COINS[ORDER.indexOf(id)]
+// Keep paid access separate so a refund never removes a coin purchase.
+export function setPurchases(ids) {
+  data.purchases = [...new Set(ids.filter(id => known.has(id)))]
+  keep()
+}
+export const purchased = (kind, id) => data.purchases?.includes(productID(kind, id)) || false
+export const TEST = !!import.meta.env?.DEV, isOpen = id => data.open.includes(id) || purchased('track', id), nextTrack = () => ORDER.find(id => !isOpen(id)), trackCoins = id => TRACK_COINS[ORDER.indexOf(id)]
 export function openTrack(id) { if (isOpen(id)) return true; const n = trackCoins(id); if (id !== nextTrack() || data.credits < n) return false; data.credits -= n; data.open.push(id); keep(); return true }
 export function starsFor(id, mode, r) {
   if (mode === 'free' || r.lost) return 0; if (mode === 'duel') return r.place === 1 ? 3 : 0; if (mode === 'knockdown') return Math.min(3, r.knocked || 0); if (mode === 'drift') return DRIFT_STARS.filter(n => r.score >= n).length
@@ -32,7 +39,7 @@ export function reward(id, mode, r) {
 }
 export function buy(id) { const c = cars[id]; if (data.owned.includes(id)) return true; if (data.credits < c.price) return false; data.credits -= c.price; data.owned.push(id); keep(); return true }
 // Four workshop stages a car, each worth 2 m/s of top speed and a harder launch. All four together cost as much as the car, or 2,000 for the cheapest.
-export const STAGES = 4, stage = id => data.tune[id] || 0, tuneCost = (id, n = stage(id)) => n < STAGES ? Math.round(Math.max(TUNE_MIN, cars[id].price) * TUNE_PARTS[n] / 25) * 25 : 0
+export const STAGES = 4, stage = id => purchased('tune', id) ? STAGES : data.tune[id] || 0, tuneCost = (id, n = stage(id)) => n < STAGES ? Math.round(Math.max(TUNE_MIN, cars[id].price) * TUNE_PARTS[n] / 25) * 25 : 0
 export function tune(id) { const n = tuneCost(id); if (!data.owned.includes(id) || stage(id) >= STAGES || data.credits < n) return false; data.credits -= n; data.tune[id] = stage(id) + 1; keep(); return true }
 export const tuned = (car, n = stage(car.id)) => ({ ...car, speed: car.speed + n * TUNE_SPEED, pull: 1 + n * .045 })
 // Rivals gain half of what the player's car gains, so upgrades help without making races empty.

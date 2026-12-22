@@ -3,13 +3,19 @@ import UIKit
 import WebKit
 
 @main final class App: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
     func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
-        window = UIWindow(frame: UIScreen.main.bounds)
+        return true
+    }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        window = UIWindow(windowScene: scene)
         window?.rootViewController = GameController()
         window?.makeKeyAndVisible()
-        return true
     }
 }
 
@@ -43,6 +49,7 @@ final class Files: NSObject, WKURLSchemeHandler {
 
 final class GameController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate {
     private var web: WKWebView!
+    private let store = FestivalStore()
     private let soft = UIImpactFeedbackGenerator(style: .light), hard = UIImpactFeedbackGenerator(style: .heavy)
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -60,6 +67,9 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
             c.userContentController.addUserScript(WKUserScript(source: "try{localStorage.setItem('afterlight.save.v1',atob('\(old)'))}catch{}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         web = WKWebView(frame: view.bounds, configuration: c)
+        store.deliver = { [weak self] payload in
+            self?.web.callAsyncJavaScript("window.afterlightStore?.(payload)", arguments: ["payload": payload], in: nil, in: .page, completionHandler: nil)
+        }
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false
         web.backgroundColor = UIColor(red: 0.039, green: 0.051, blue: 0.071, alpha: 1)
@@ -84,6 +94,11 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
     func webViewWebContentProcessDidTerminate(_ v: WKWebView) { v.load(URLRequest(url: URL(string: "afterlight://game/index.html")!)) }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let d = m.body as? [String: Any] else { return }
+        guard m.frameInfo.isMainFrame, m.frameInfo.request.url?.host == "game" else { return }
+        if let action = d["store"] as? String {
+            Task { await store.handle(action, sku: d["sku"] as? String ?? "") }
+            return
+        }
         if let v = d["haptic"] as? Double { (v > 0.7 ? hard : soft).impactOccurred(intensity: v) }
         guard let s = d["open"] as? String, let url = URL(string: s) else { return }
         if url.scheme == "https", url.host == "oanarinaldi.com" { UIApplication.shared.open(url) }

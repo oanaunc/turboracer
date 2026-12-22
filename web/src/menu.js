@@ -5,7 +5,7 @@ import { MODES } from './race.js'
 import { STAR, DRIFT_STARS } from './prices.js'
 import { save, keep, buy, tune, stage, tuneCost, tuned, STAGES, DAILY, today, dailyTrack, level, TEST, isOpen, nextTrack, trackCoins, openTrack } from './save.js'
 import { ORDER } from './prices.js'
-import { shop, offered, grant, SAYS } from './shop.js'
+import { shop, offered, SAYS } from './shop.js'
 import { INTRO, CHAPTERS, CHIPS, chipsIn, chapter, milestones } from './story.js'
 import { CONDITIONS } from './conditions.js'
 import { clock } from './hud.js'
@@ -27,7 +27,7 @@ export class Menu {
     addEventListener('keydown', this.key); addEventListener('resize', () => this.sun?.()); document.fonts?.ready.then(() => this.sun?.()); this.home()
   }
   // still: the scene behind is covered, so it need not be drawn.
-  open(cls, html, up, still = false) { this.box?.remove(); this.up = up; this.sun = null; this.still = still; document.body.classList.toggle('calm', still && cls !== 'pick'); const m = this.box = el('div', 'menu ' + cls, html); this.root.append(m); m.querySelector('.back')?.addEventListener('click', up); return s => m.querySelector(s) }
+  open(cls, html, up, still = false) { this.stopWatching?.(); this.box?.remove(); this.up = up; this.sun = null; this.still = still; document.body.classList.toggle('calm', still && cls !== 'pick'); const m = this.box = el('div', 'menu ' + cls, html); this.root.append(m); m.querySelector('.back')?.addEventListener('click', up); return s => m.querySelector(s) }
   home() {
     const c = circuits[save.track], here = `${nice(c.name)}, ${MODES[save.mode].name.toLowerCase()}`, says = { race: here, daily: save.daily === today() ? 'Done for today, back tomorrow' : `${nice(circuits[dailyTrack()].name)}, drift run, +${DAILY} coins` }, $ = this.open('', `<div class="head"><div class="logo">Afterlight</div>${wallet()}</div><div class="body"></div>${LINE}<div class="shelf nav">${['Race', 'Events', 'Daily', 'Garage', 'Story', 'Settings'].map(t => `<button data-a="${t.toLowerCase()}" data-t="${t}">${t}</button>`).join('')}<span class="hint"></span></div>`); this.view?.('home')
     const to = row(this.box, e => { $('.hint').textContent = says[e.dataset.a] || '' }); this.box.querySelectorAll('.nav button').forEach(b => b.onclick = () => b.dataset.a === 'race' ? this.race() : this[b.dataset.a]()); this.sun = () => sunAt(this.box, $('.nav .sel')); to($('.nav button'))
@@ -48,7 +48,7 @@ export class Menu {
     const choose = (id, b) => { if (save.track !== id) { save.track = id; keep(); draw() } b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
     ORDER.map(i => circuits[i]).forEach(c => { const b = el('button', 'ev', `<i></i><b>${nice(c.name)}</b><span>${CONDITIONS[c.id].label}</span><em></em>`); b.dataset.i = c.id; b.firstChild.style.backgroundImage = `url(${shot(c.id)})`; b.onclick = () => choose(c.id, b); b.onfocus = () => { if (b.matches(':focus-visible')) choose(c.id, b) }; b.ondblclick = () => act(); $('.strip').append(b) }); $('.strip').onscroll = () => this.sun()
     for (const m in MODES) { if (m === 'opening') continue; const b = el('button', '', MODES[m].name); b.dataset.t = MODES[m].name; b.dataset.m = m; b.onclick = () => { save.mode = m; keep(); draw() }; $('.modes').append(b) }
-    $('.go').onclick = () => act(); $('.tune').onclick = () => this.race(); $('.ev.sel, .ev'); draw(); $('.ev.sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun();
+    this.stopWatching = shop.watch(draw); $('.go').onclick = () => act(); $('.tune').onclick = () => this.race(); $('.ev.sel, .ev'); draw(); $('.ev.sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun();
   }
   garage() {
     let id = save.car; const list = GARAGE.filter(c => !c.trial || dev), $ = this.open('left', `<div class="head">${back('Garage')}${wallet()}</div><div class="body"><div class="title"></div><div class="bars"><div class="bar"><span>Speed</span><i></i></div><div class="bar"><span>Grip</span><i></i></div><div class="bar tuned"><span>Tuning</span><i></i></div></div><div class="paints"></div><p class="deal"></p><div class="acts"><button class="go"></button><button class="alt pay" hidden></button></div></div>${LINE}<div class="shelf strip cars"></div>`, () => { if (id !== save.car) this.swap(save.car, save.paint[save.car]); this.home() }); this.view?.('garage')
@@ -60,7 +60,7 @@ export class Menu {
     }; this.sun = () => sunAt(this.box, $('.cars .sel'))
     PAINTS.forEach(([n, h], i) => { const b = el('button', '', '<i></i>'); b.setAttribute('aria-label', n); b.title = n; b.firstChild.style.background = PAINTS[i][3] ? `linear-gradient(135deg, ${h}, ${PAINTS[i][3]})` : h || '#888'; b.onclick = () => { save.paint[id] = i; keep(); this.swap(id, i); draw() }; $('.paints').append(b) })
     list.forEach(c => { const b = el('button', '', `<b data-t="${nice(c.name)}">${nice(c.name)}</b><small></small>`); b.dataset.i = c.id; b.onclick = () => { id = c.id; if (has(id)) { save.car = id; keep() } this.swap(id, save.paint[id]); draw(); b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }; $('.cars').append(b) }); $('.cars').onscroll = () => this.sun()
-    $('.go').onclick = () => { if (has(id)) { if (tune(id)) this.sound.hit('impact', .5, 1.5) } else if (buy(id)) { save.car = id; keep(); this.sound.hit('spark', .6) } draw() }; draw(); $('.cars .sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun()
+    this.stopWatching = shop.watch(draw); $('.go').onclick = () => { if (has(id)) { if (tune(id)) this.sound.hit('impact', .5, 1.5) } else if (buy(id)) { save.car = id; keep(); this.sound.hit('spark', .6) } draw() }; draw(); $('.cars .sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun()
   }
   story() {
     const at = chapter(), $ = this.open('tale', `<div class="head">${back('Story')}</div><div class="body"><div class="words"></div><img alt=""></div>${LINE}<div class="shelf names">${CHAPTERS.map(c => `<button data-t="${c.who}">${c.who}</button>`).join('')}<button data-t="Milestones">Milestones</button></div>`, () => this.home(), true), tabs = [...this.box.querySelectorAll('.names button')]
@@ -75,13 +75,21 @@ export class Menu {
     if (kind === 'track') $('.back1').style.backgroundImage = wide(id); $('.title').textContent = what; D.textContent = about; G.textContent = `Buy for ${price}`; N.onclick = done; this.sun = () => sunAt(this.box, G, 1); this.sun(); G.focus({ preventScroll: true })
     G.onclick = async () => {
       const box = this.box; G.textContent = 'Waiting for the store'; G.classList.add('no'); G.disabled = N.hidden = true; let r; try { r = await shop.buy(kind, id) } catch { r = 'silent' }
-      if (r === 'paid') grant(kind, id); if (this.box !== box) return; G.disabled = N.hidden = false; G.classList.remove('no'); D.textContent = r === 'closed' || r === 'paid' ? about : SAYS[r] || SAYS.silent; G.textContent = `Buy for ${price}`
+      if (this.box !== box) return; G.disabled = N.hidden = false; G.classList.remove('no'); D.textContent = r === 'closed' || r === 'paid' ? about : SAYS[r] || SAYS.silent; G.textContent = `Buy for ${price}`
       if (r === 'paid') { this.sound.hit('takedown', .5, 1.4); $('.title').textContent = kind === 'track' ? `${name} is open` : `${name} is fully tuned`; D.textContent = ''; N.hidden = true; G.textContent = kind === 'track' ? 'Race' : 'Garage'; G.onclick = () => kind === 'track' ? (save.track = id, this.race()) : done() } else if (r === 'asked') { G.hidden = true; N.textContent = 'Back' }
       this.sun()
     }
   }
   settings() {
-    const q = localStorage.getItem('afterlight.quality') || 'auto', pills = (id, list, on) => `<div class="pills" id="${id}" role="group" aria-labelledby="l-${id}">${list.map(([v, t]) => `<button aria-pressed="${v === on}" data-t="${t}" data-v="${v}">${t}</button>`).join('')}</div>`, $ = this.open('dim', `<div class="head">${back('Settings')}</div><div class="body"><div class="set">${['engine', 'effects', 'music'].map(k => `<label for="v-${k}">${k[0].toUpperCase() + k.slice(1)} volume</label><input id="v-${k}" type="range" min="0" max="1" step=".05" value="${save[k]}"><output for="v-${k}"></output>`).join('')}<label id="l-v-u">Speed</label>${pills('v-u', [['km/h', 'km/h'], ['mph', 'mph']], save.units)}<span></span><label id="l-v-q">Graphics</label>${pills('v-q', ['auto', 'low', 'medium', 'high', 'ultra'].map(v => [v, v[0].toUpperCase() + v.slice(1)]), q)}<span></span></div></div><div class="line"></div><div class="shelf foot"><span>${inApp || isTouch ? 'Hold the arrows to steer. Gas, brake, drift and nitro are on the right.' : 'Arrows or WASD to drive, Space to drift, Shift for nitro, C for camera, R to reset, Esc to pause'}</span><span><button class="text" data-l="privacy">Privacy</button><button class="text" data-l="credits">Credits</button></span></div>`, () => this.home(), true)
+    const q = localStorage.getItem('afterlight.quality') || 'auto', pills = (id, list, on) => `<div class="pills" id="${id}" role="group" aria-labelledby="l-${id}">${list.map(([v, t]) => `<button aria-pressed="${v === on}" data-t="${t}" data-v="${v}">${t}</button>`).join('')}</div>`, $ = this.open('dim', `<div class="head">${back('Settings')}</div><div class="body"><div class="set">${['engine', 'effects', 'music'].map(k => `<label for="v-${k}">${k[0].toUpperCase() + k.slice(1)} volume</label><input id="v-${k}" type="range" min="0" max="1" step=".05" value="${save[k]}"><output for="v-${k}"></output>`).join('')}<label id="l-v-u">Speed</label>${pills('v-u', [['km/h', 'km/h'], ['mph', 'mph']], save.units)}<span></span><label id="l-v-q">Graphics</label>${pills('v-q', ['auto', 'low', 'medium', 'high', 'ultra'].map(v => [v, v[0].toUpperCase() + v.slice(1)]), q)}<span></span></div></div><div class="line"></div><div class="shelf foot"><span>${inApp || isTouch ? 'Hold the arrows to steer. Gas, brake, drift and nitro are on the right.' : 'Arrows or WASD to drive, Space to drift, Shift for nitro, C for camera, R to reset, Esc to pause'}</span><span>${shop.available ? '<button class="text restore">Restore purchases</button>' : ''}<button class="text" data-l="privacy">Privacy</button><button class="text" data-l="credits">Credits</button></span></div>`, () => this.home(), true)
+    const restore = $('.restore')
+    if (restore) restore.onclick = async () => {
+      restore.disabled = true
+      restore.textContent = 'Restoring…'
+      const status = await shop.restore()
+      restore.disabled = false
+      restore.textContent = status === 'restored' ? (save.purchases?.length ? 'Restored' : 'No purchases') : 'Retry restore'
+    }
     this.box.querySelectorAll('[data-l]').forEach(b => b.onclick = () => link(b.dataset.l === 'privacy' ? 'https://oanarinaldi.com/afterlightprivacy.html' : new URL('credits.txt', document.baseURI).href)); for (const k of ['engine', 'effects', 'music']) { const e = $('#v-' + k), show = () => { e.style.setProperty('--v', e.value * 100 + '%'); e.nextElementSibling.textContent = Math.round(e.value * 100) }; show(); e.oninput = () => { save[k] = +e.value; this.sound.set(k, save[k]); keep(); show() } }
     const set = (id, f) => { const all = [...$(id).children]; all.forEach(b => b.onclick = () => { all.forEach(x => x.setAttribute('aria-pressed', x === b)); f(b.dataset.v) }) }; set('#v-u', v => { save.units = v; keep() }); set('#v-q', v => { v === 'auto' ? localStorage.removeItem('afterlight.quality') : localStorage.setItem('afterlight.quality', v); location.reload() })
   }

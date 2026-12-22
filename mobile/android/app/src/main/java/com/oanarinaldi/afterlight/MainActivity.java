@@ -18,6 +18,7 @@ public final class MainActivity extends ComponentActivity {
     private static final String HOME = "https://appassets.androidplatform.net/";
     private static final Map<String, String> TYPES = Map.ofEntries(Map.entry("html", "text/html"), Map.entry("js", "text/javascript"), Map.entry("css", "text/css"), Map.entry("json", "application/json"), Map.entry("webp", "image/webp"), Map.entry("jpg", "image/jpeg"), Map.entry("png", "image/png"), Map.entry("woff2", "font/woff2"), Map.entry("woff", "font/woff"), Map.entry("m4a", "audio/mp4"), Map.entry("wav", "audio/wav"), Map.entry("txt", "text/plain"));
     private WebView web;
+    private FestivalStore store;
 
     @SuppressLint("SetJavaScriptEnabled") @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -25,6 +26,8 @@ public final class MainActivity extends ComponentActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         hideBars();
+        store = new FestivalStore(this, data ->
+            web.evaluateJavascript("window.afterlightStore?.(" + data + ")", null));
         start();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { web.evaluateJavascript("window.afterlightBack ? window.afterlightBack() : false", v -> { if ("false".equals(v)) finish(); }); }
@@ -75,15 +78,26 @@ public final class MainActivity extends ComponentActivity {
     private static WebResourceResponse empty(int code, String why) { return new WebResourceResponse("text/plain", "UTF-8", code, why, Collections.emptyMap(), new ByteArrayInputStream(new byte[0])); }
 
     private final class Bridge {
+        @JavascriptInterface public void store(String action, String sku) {
+            runOnUiThread(() -> store.handle(action, sku));
+        }
         @JavascriptInterface public void haptic(double v) { runOnUiThread(() -> web.performHapticFeedback(v > .7 ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.KEYBOARD_TAP)); }
         @JavascriptInterface public void open(String url) {
             runOnUiThread(() -> {
                 if (url.startsWith("https://oanarinaldi.com/")) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                else if (url.equals(HOME + "credits.txt")) try (InputStream in = getAssets().open("game/credits.txt")) { new AlertDialog.Builder(MainActivity.this).setTitle("Credits").setMessage(new String(in.readAllBytes(), "UTF-8")).setPositiveButton("Close", null).show(); } catch (IOException ignored) {}
+                else if (url.equals(HOME + "credits.txt")) {
+                    try (Reader in = new InputStreamReader(getAssets().open("game/credits.txt"), java.nio.charset.StandardCharsets.UTF_8)) {
+                        StringBuilder credits = new StringBuilder();
+                        char[] buffer = new char[2048];
+                        for (int n; (n = in.read(buffer)) != -1;) credits.append(buffer, 0, n);
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Credits").setMessage(credits.toString())
+                                .setPositiveButton("Close", null).show();
+                    } catch (IOException ignored) {}
+                }
             });
         }
     }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); store.handle("refresh", ""); }
+    @Override protected void onDestroy() { store.close(); web.destroy(); super.onDestroy(); }
 }

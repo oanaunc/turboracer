@@ -6,7 +6,7 @@ android {
         applicationId = "com.oanarinaldi.afterlight"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
+        versionCode = 4
         versionName = "2.0.0"
     }
     sourceSets { getByName("debug") { assets.srcDir("../game/src/main/assets") } }
@@ -33,6 +33,10 @@ android {
     androidResources { noCompress += listOf("bin", "hdr", "glb", "webp", "m4a", "wav") }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.mockito:mockito-core:5.20.0")
+    testImplementation("org.json:json:20250517")
+    implementation("com.android.billingclient:billing:9.1.0")
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.webkit:webkit:1.15.0")
 }

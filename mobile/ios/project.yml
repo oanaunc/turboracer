@@ -7,7 +7,7 @@ settings:
     SWIFT_VERSION: '5.0'
     DEVELOPMENT_TEAM: HBD3XXQK45
     MARKETING_VERSION: '2.0.0'
-    CURRENT_PROJECT_VERSION: '22'
+    CURRENT_PROJECT_VERSION: '24'
 targets:
   Afterlight:
     type: application
@@ -31,9 +31,36 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Game
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIStatusBarHidden: true
         CADisableMinimumFrameDurationOnPhone: true
         ITSAppUsesNonExemptEncryption: false
+  AfterlightTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: Afterlight
+      - sdk: StoreKitTest.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oanarinaldi.afterlight.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Afterlight:
+    build:
+      targets:
+        Afterlight: all
+    test:
+      targets:
+        - AfterlightTests
+      storeKitConfiguration: Tests/Afterlight.storekit
