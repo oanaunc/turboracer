@@ -10,7 +10,7 @@ const art = path.join(out, 'art'), src = fs.readFileSync('src/world/cars.js', 'u
 const list = JSON.parse(fs.readFileSync(path.join(art, 'files.json'))), used = new Set(Object.values(list).flat()); for (const k in list) list[k] = list[k].filter(f => !/^(licensed|cars)\//.test(f)); fs.writeFileSync(path.join(art, 'files.json'), JSON.stringify(list))
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]); let kept = 0, gone = 0
 for (const f of walk(art)) {
-  const r = path.relative(art, f).split(path.sep).join('/'), car = /^(licensed|cars)\/(\w+?)(-lod)?\.glb$/.exec(r), size = fs.statSync(f).size
+  const r = path.relative(art, f).split(path.sep).join('/'), car = /^(licensed|cars)\/(\w+?)(-lod|-far)?\.glb$/.exec(r), size = fs.statSync(f).size
   const keep = car ? bodies.has(car[2]) && (car[1] === 'cars') === (car[2] === 'type4') : r === 'files.json' || /studio_small_09\./.test(r) || /^(shots|story)\//.test(r) || used.has(r.replace(/^small\//, ''))
   if (!keep) { fs.rmSync(f); gone += size; continue } kept += size
   if (car?.[1] === 'licensed') { const name = car[2] + (car[3] || ''); fs.writeFileSync(path.join(art, 'cars', name + '.bin'), wrap(new Uint8Array(fs.readFileSync(f)), name)); fs.rmSync(f) }

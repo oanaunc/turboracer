@@ -15,7 +15,7 @@ blend = pathlib.Path('sources/models/type4/type4.blend') if name == 'type4' else
 bpy.ops.wm.open_mainfile(filepath=str(blend), use_scripts=False)
 SKIP = {'Roundcube.001', 'Roundcube.002', 'camera', 'stub', 'number'} | ({'Plane.003', 'SUB_D.030', 'SUB_D.005', 'Cube.004', 'Cube.002'} if name == 'type4' else set())
 # Maker names and badges never ship.
-MARKS = re.compile(r'retopo_text|jotun tailgate|retopo_plane.002|logo|emblem|badge|wordmark', re.I)
+MARKS = re.compile(r'retopo_text|jotun|retopo_plane.002|logo|emblem|badge|wordmark', re.I)
 sub = {'sedan':2, 'pickup':2, 'coupe':2, 'muscle':2, 'gt':2, 'type4':3}[name]
 parts = []
 for o in bpy.data.objects:
@@ -195,6 +195,7 @@ def stamp(c, o, reduced):
             fn = p.normal; mid = p.center
             for l in p.loop_indices: out[l] = src.at(me.vertices[me.loops[l].vertex_index].co.lerp(mid, .06), fn)
     a = me.attributes.new('keep_normal', 'FLOAT_VECTOR', 'CORNER'); a.data.foreach_set('vector', out.ravel())
+# Exported whole; tools/thin.mjs makes the lighter versions without losing the shading.
 def budgeted(target, tag):
     made = []
     for g, objs in groups.items():
@@ -228,5 +229,4 @@ def budgeted(target, tag):
     bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_materials='EXPORT', export_image_format='NONE')
     print('LOD', tag, [(j.name, sum(len(p.vertices)-2 for p in j.data.polygons)) for j in made], flush=True)
     for j in made: bpy.data.objects.remove(j, do_unlink=True)
-budgeted(260000, '')
-budgeted(42000, '-lod')
+budgeted(10**12, '')
