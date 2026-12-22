@@ -14,9 +14,18 @@ function common() {
     glass: P({ color: 0x05080a, roughness: .02, transparent: true, opacity: .8, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: .01, ior: 1.52, depthWrite: true }), lens: P({ color: 0xdfe6ee, roughness: .03, transparent: true, opacity: .16, clearcoat: 1, clearcoatRoughness: .01, depthWrite: false })
   }); return shared
 }
-export function paint(color, finish = 'metallic', scarred = false) {
-  const c = new THREE.Color(color), m = P({ roughness: finish === 'matte' ? .5 : .34, metalness: finish === 'matte' ? .15 : .55, clearcoat: finish === 'matte' ? .12 : 1, clearcoatRoughness: finish === 'matte' ? .5 : .025 }), u = uniform(c), f = positionGeometry.mul(.02), nt = noiseTexture()
-  const face = saturate(dot(normalView, positionViewDirection)); m.colorNode = vec4(mix(u.mul(.55), u, pow(face, .8)).mul(finish === 'pearl' ? 1.1 : 1), 1); void f
+// Finishes. `flip` is a second colour that takes over as the surface turns away, as on colour-shift wraps.
+const FINISH = {
+  metallic: { roughness: .34, metalness: .55, clearcoat: 1, clearcoatRoughness: .025 }, pearl: { roughness: .32, metalness: .5, clearcoat: 1, clearcoatRoughness: .02 }, matte: { roughness: .5, metalness: .15, clearcoat: .12, clearcoatRoughness: .5 },
+  candy: { roughness: .24, metalness: .82, clearcoat: 1, clearcoatRoughness: .015 }, liquid: { roughness: .17, metalness: 1, clearcoat: 1, clearcoatRoughness: .01 }, satin: { roughness: .4, metalness: .72, clearcoat: .45, clearcoatRoughness: .34 }, flip: { roughness: .27, metalness: .72, clearcoat: 1, clearcoatRoughness: .018 }, weave: { roughness: .36, metalness: .25, clearcoat: 1, clearcoatRoughness: .012 }
+}
+export function paint(color, finish = 'metallic', scarred = false, flip) {
+  const c = new THREE.Color(color), m = P(FINISH[finish] || FINISH.metallic), u = uniform(c), nt = noiseTexture(), face = saturate(dot(normalView, positionViewDirection))
+  let tone = mix(u.mul(finish === 'candy' ? .3 : .55), u, pow(face, finish === 'candy' ? 1.3 : .8)); if (finish === 'pearl') tone = tone.mul(1.1)
+  if (finish === 'flip') tone = mix(uniform(new THREE.Color(flip || color)), u, smoothstep(.38, .9, face)).mul(1.15)
+  // Woven carbon: a 2x2 twill in the car's own space, tinted by its colour.
+  if (finish === 'weave') { const q = vec2(positionGeometry.x.add(positionGeometry.y), positionGeometry.z).mul(38), a = step(.5, fract(q.x.add(q.y.floor().mul(.25)))), b = step(.5, fract(q.y)); tone = u.mul(mix(float(.45), float(1.5), a.mul(b).add(a.oneMinus().mul(b.oneMinus())))) }
+  m.colorNode = vec4(tone, 1)
   // Bare scratched metal where the body has been struck.
   if (scarred) { const k = attribute('scar', 'float'), a = texture(nt, positionGeometry.zy.mul(vec2(.35, 5))).r, b = texture(nt, positionGeometry.xy.mul(vec2(3.1, 1.7))).g, w = smoothstep(.5, .62, max(a, b).add(k.mul(.55)).sub(.32)).mul(smoothstep(.05, .3, k)); m.colorNode = vec4(mix(m.colorNode.rgb, vec3(.2, .2, .21), w), 1); m.roughnessNode = mix(float(m.roughness), .62, w); m.clearcoatNode = float(m.clearcoat).mul(w.oneMinus()) }
   if (finish === 'pearl') { m.iridescence = .35; m.iridescenceIOR = 1.5; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 320 } m.userData.color = u; return m
@@ -25,8 +34,8 @@ export function paint(color, finish = 'metallic', scarred = false) {
 function lamp() { const m = P({ color: 0xbfc4cc, roughness: .1, clearcoat: 1 }), k = uniform(1.2), row = uniform(new THREE.Vector4(0, 0, 1, 0)); m.emissiveNode = vec3(.9, .95, 1).mul(k).mul(step(0, varying(dot(vec4(positionGeometry, 1), row)))); m.userData = { level: k, row }; return m }
 export const reflective = new Set()
 export function setReflections(tex) { for (const m of reflective) if (m.envMap !== tex) { const first = !m.envMap; m.envMap = tex; if (first) m.needsUpdate = true } }
-export async function createCar(def, { lod = false, color, finish, scarred = false } = {}) {
-  const body = BODIES[def.design] || 'sedan', src = await model(`${PLACE[body] || 'licensed'}/${body}${lod ? '-lod' : ''}.glb`), root = src.scene.clone(true), group = new THREE.Group(), S = common(), own = { paint: paint(color || def.color, finish || def.finish, scarred), tail: P({ color: 0x4a0204, roughness: .1, clearcoat: 1, emissive: 0xff0a06, emissiveIntensity: .35 }), head: lamp() }, wheels = {}; own.panel = def.design === 'Hyper' ? own.paint : P({ color: 0x0b0c0e, roughness: .22, metalness: .3, clearcoat: 1, clearcoatRoughness: .04 })
+export async function createCar(def, { lod = false, color, finish, flip, scarred = false } = {}) {
+  const body = BODIES[def.design] || 'sedan', src = await model(`${PLACE[body] || 'licensed'}/${body}${lod ? '-lod' : ''}.glb`), root = src.scene.clone(true), group = new THREE.Group(), S = common(), own = { paint: paint(color || def.color, finish || def.finish, scarred, color ? flip : def.flip), tail: P({ color: 0x4a0204, roughness: .1, clearcoat: 1, emissive: 0xff0a06, emissiveIntensity: .35 }), head: lamp() }, wheels = {}; own.panel = def.design === 'Hyper' ? own.paint : P({ color: 0x0b0c0e, roughness: .22, metalness: .3, clearcoat: 1, clearcoatRoughness: .04 })
   const ready = body === 'trial' || body === 'curve'; root.updateMatrixWorld(true); root.traverse(o => { if (ready && o.isMesh) { reflective.add(o.material); o.castShadow = o.receiveShadow = true; if (o.material.emissiveIntensity > 1) own.glow = o.material } else if (o.isMesh) { const n = o.material.name.replace(/\.\d+$/, ''); o.material = own[n] || S[n] || S.trim; if (n === 'head') { const e = o.matrixWorld.elements; own.head.userData.row.value.set(e[2], e[6], e[10], e[14]) } reflective.add(o.material); o.castShadow = !['lens', 'glass'].includes(n); o.receiveShadow = true; if (n === 'glass') o.renderOrder = 2; if (n === 'lens') o.renderOrder = 3 } const w = /^wheel_?([FR][LR])/i.exec(o.name); if (w && !wheels[w[1]]) wheels[w[1]] = o })
   // Each wheel sits in a steering pivot so spin and steer never mix.
   const hubs = {}; for (const k in wheels) { const w = wheels[k], h = new THREE.Group(); h.position.copy(w.position); w.parent.add(h); const spin = new THREE.Group(); w.position.set(0, 0, 0); h.add(spin); spin.add(w); for (const part of ['Brake_', 'Caliper_']) { const b = root.getObjectByName(part + k); if (b) { b.position.set(b.position.x - h.position.x, 0, 0); h.add(b) } } hubs[k] = { pivot: h, wheel: spin, y: h.position.y, radius: h.position.y } }
