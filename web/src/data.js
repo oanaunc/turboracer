@@ -30,7 +30,7 @@ export const cars = [{"id": 0, "name": "SOLSTICE", "line": "An elegant grand tou
   {"id": 7, "name": "MERIDIAN GT-S", "line": "Clean lines, mid-engined", "price": 0, "speed": 54.0, "handling": 1.08, "color": "#1F4FC9", "design": "Type4", "kit": 0, "cls": "D", "finish": "metallic"},
   {"id": 8, "name": "KOMET R", "line": "White and cobalt, stripped for the track", "price": 3750, "speed": 67.0, "handling": 1.3, "color": "#EEF2F6", "design": "Retro", "kit": 0, "cls": "B", "finish": "pearl"},
   {"id": 9, "name": "VANTA NOCTIS", "line": "Midnight carbon grand tourer", "price": 5500, "speed": 72.0, "handling": 1.05, "color": "#1C2026", "design": "Curve", "kit": 1, "cls": "A", "finish": "weave"},
-  {"id": 10, "name": "AURORA SPEEDSTER", "line": "Low, loud, louvred", "price": 7750, "speed": 76.0, "handling": 1.2, "color": "#C00A22", "design": "Ruby", "kit": 0, "cls": "A", "finish": "candy", "safe": "Roadster"},
+  {"id": 10, "name": "AURORA SPEEDSTER", "line": "Two seats, no roof, open night", "price": 7750, "speed": 76.0, "handling": 1.2, "color": "#C00A22", "design": "Speedster", "kit": 0, "cls": "A", "finish": "candy"},
   {"id": 11, "name": "SPECTRE GT3", "line": "Built to win the Festival", "price": 10500, "speed": 80.0, "handling": 1.32, "color": "#10B4FF", "design": "Hyper", "kit": 2, "cls": "S", "finish": "flip", "flip": "#6A1CFF"},
   {"id": 12, "name": "TRIAL X", "line": "Prototype on test", "price": 0, "speed": 74.0, "handling": 1.2, "color": "#1D4FC4", "design": "Trial", "kit": 0, "cls": "A", "finish": "metallic", "trial": true}]
 // The free car every player starts with, and the garage from cheapest to dearest.
