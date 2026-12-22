@@ -1,4 +1,4 @@
-import { cars, circuits, nice } from './data.js'
+import { cars, circuits, nice, GARAGE } from './data.js'
 import { inApp, link } from './native.js'
 import { isTouch } from './gfx/tier.js'
 import { MODES } from './race.js'
@@ -50,7 +50,7 @@ export class Menu {
     $('.go').onclick = () => act(); $('.tune').onclick = () => this.race(); $('.ev.sel, .ev'); draw(); $('.ev.sel').scrollIntoView({ block: 'nearest', inline: 'center' }); this.sun();
   }
   garage() {
-    let id = save.car; const list = cars.filter(c => !c.trial || dev), $ = this.open('left', `<div class="head">${back('Garage')}${wallet()}</div><div class="body"><div class="title"></div><div class="bars"><div class="bar"><span>Speed</span><i></i></div><div class="bar"><span>Grip</span><i></i></div><div class="bar tuned"><span>Tuning</span><i></i></div></div><div class="paints"></div><p class="deal"></p><div class="acts"><button class="go"></button></div></div>${LINE}<div class="shelf strip cars"></div>`, () => { if (id !== save.car) this.swap(save.car, save.paint[save.car]); this.home() }); this.view?.('garage')
+    let id = save.car; const list = GARAGE.filter(c => !c.trial || dev), $ = this.open('left', `<div class="head">${back('Garage')}${wallet()}</div><div class="body"><div class="title"></div><div class="bars"><div class="bar"><span>Speed</span><i></i></div><div class="bar"><span>Grip</span><i></i></div><div class="bar tuned"><span>Tuning</span><i></i></div></div><div class="paints"></div><p class="deal"></p><div class="acts"><button class="go"></button></div></div>${LINE}<div class="shelf strip cars"></div>`, () => { if (id !== save.car) this.swap(save.car, save.paint[save.car]); this.home() }); this.view?.('garage')
     // An owned car is chosen by looking at it. The one button buys the car or its next upgrade.
     const has = i => save.owned.includes(i) || cars[i].trial, draw = () => {
       const c = cars[id], own = has(id), B = this.box.querySelectorAll('.bar i'), G = $('.go'), n = stage(id), full = n >= STAGES, cost = own ? tuneCost(id) : c.price, can = save.credits >= cost; $('.title').textContent = nice(c.name); $('.coins').textContent = money(save.credits); B[0].style.setProperty('--v', (tuned(c).speed - 45) / 49 * 100 + '%'); B[1].style.setProperty('--v', (c.handling - .75) / .6 * 100 + '%'); B[2].style.setProperty('--v', n / STAGES * 100 + '%')

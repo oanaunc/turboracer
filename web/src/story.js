@@ -1,7 +1,7 @@
 // The father's story, carried over word for word from the native game.
 import { circuits } from './data.js'
 import { save, isOpen } from './save.js'
-export const INTRO = "You inherited a shuttered garage and your father's Solstice. Mika, your oldest friend and mechanic, has a plan: enter the Afterlight Festival, win back the garage's reputation, and reach the summit race your father never finished."
+export const INTRO = "You inherited a shuttered garage and your father's Meridian. Mika, your oldest friend and mechanic, has a plan: enter the Afterlight Festival, win back the garage's reputation, and reach the summit race your father never finished."
 export const CHAPTERS = [
   { who: 'Luca', place: 'Palm Coast', tone: '#ff8a4c', text: 'Luca runs the coastal delivery route. He knew your father, and offers your first invitation to the festival. Learn the rhythm of the coast and prove you belong.', says: 'Speed is easy. A clean line takes heart.', page: "The coast taught me that a road is never just asphalt. It's every person waiting at the other end. Take care of the car. Take better care of the people." },
   { who: 'Nova', place: 'Neon Harbor', tone: '#25d9ff', text: "Nova is the harbor's night-racing champion. Her crew protects the old waterfront from becoming another silent luxury district. Win her respect, and the city's roads open to you.", says: "The lights don't make the city. The people do.", page: "Nova was right: we drive to keep a place alive. Neon Harbor doesn't belong to the fastest driver. It belongs to everyone who calls it home." },

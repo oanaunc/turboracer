@@ -1,9 +1,11 @@
-import { cars } from './data.js'
+import { cars, STARTER } from './data.js'
 import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKILL_PER, DAILY, TUNE_STEP, PAR, DRIFT_STARS } from './prices.js'
 export { DAILY }
-const KEY = 'afterlight.save', first = { credits: START, owned: [0], open: [0], car: 0, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h' }
+const KEY = 'afterlight.save', first = { credits: START, owned: [STARTER], open: [0], car: STARTER, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h' }
 let data; try { data = { ...first, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { data = { ...first } }
-if (!cars[data.car]) data.car = 0
+// Players from before the Meridian was the free car get it too, and keep what they own.
+if (!data.owned.includes(STARTER)) { data.owned = [STARTER, ...data.owned]; if (data.car === 0) data.car = STARTER }
+if (!cars[data.car]) data.car = STARTER
 export const save = data; export const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(data)) } catch {} }
 export const today = () => new Date().toISOString().slice(0, 10), dailyTrack = () => Math.floor(Date.now() / 864e5) % 20, level = () => 1 + Math.floor(data.xp / 1200)
 // Tracks open in a fixed order. TEST builds can still drive the locked ones.
@@ -11,7 +13,7 @@ export const TEST = !!import.meta.env?.DEV, isOpen = id => data.open.includes(id
 export function openTrack(id) { if (isOpen(id)) return true; const n = trackCoins(id); if (id !== nextTrack() || data.credits < n) return false; data.credits -= n; data.open.push(id); keep(); return true }
 export function starsFor(id, mode, r) {
   if (mode === 'free' || r.lost) return 0; if (mode === 'duel') return r.place === 1 ? 3 : 0; if (mode === 'knockdown') return Math.min(3, r.knocked || 0); if (mode === 'drift') return DRIFT_STARS.filter(n => r.score >= n).length
-  if (mode === 'sprint') { const k = r.time / (PAR[id] * (cars[0].speed / (r.speed || cars[0].speed)) ** .6); return k <= 1 ? 3 : k <= 1.12 ? 2 : k <= 1.3 ? 1 : 0 } return Math.max(0, 4 - r.place)
+  if (mode === 'sprint') { const k = r.time / (PAR[id] * (cars[STARTER].speed / (r.speed || cars[STARTER].speed)) ** .6); return k <= 1 ? 3 : k <= 1.12 ? 2 : k <= 1.3 ? 1 : 0 } return Math.max(0, 4 - r.place)
 }
 export function reward(id, mode, r) {
   const none = { paid: 0, stars: 0, record: false, parts: [] }; if (mode === 'free') return none

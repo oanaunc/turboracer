@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { cars } from './data.js'
+import { cars, STARTER } from './data.js'
 import { createPipeline } from './gfx/pipeline.js'
 import { createCar, setReflections } from './world/cars.js'
 import { night, workshop, spin } from './rooms.js'
@@ -13,7 +13,7 @@ export async function showroom({ ui, sound }) {
   // Everything is prepared before a scene is shown, so opening the workshop never stops the picture.
   const open = async (name, r) => { r.env = await r.reflect(renderer, () => car); r.pipe = createPipeline(renderer, r.scene, camera, r.cond); r.pipe.setSky({ ...flat, mood: r.mood }); const copy = car.group.clone(true); r.scene.add(copy); await r.pipe.scenePass.compileAsync(renderer); r.scene.remove(copy); return rooms[name] = r }
   const swap = async (id, paint = 0) => { const k = ++want, p = PAINTS[paint || 0], c = await createCar(cars[id], { color: p[1], finish: p[1] ? p[2] : undefined, flip: p[3] }); if (k !== want) return; car?.group.removeFromParent(); car = c; c.lights = true; for (const n in c.hubs) if (n[0] === 'F') c.hubs[n].pivot.rotation.y = .35; if (room) { room.scene.add(c.group); setReflections(room.env) } }
-  await swap(cars[save.car]?.trial && !import.meta.env.DEV ? 0 : save.car, save.paint[save.car]); enter(await open('home', night())); fit(camera)
+  await swap(cars[save.car]?.trial && !import.meta.env.DEV ? STARTER : save.car, save.paint[save.car]); enter(await open('home', night())); fit(camera)
   let last = 0, x0 = null, home = null, wait = 0, drag = 0, angle = 0, fade = 1, loading = null; addEventListener('pointerdown', e => { if (!e.target.closest('button,input,.strip,.words')) x0 = e.clientX }); addEventListener('pointermove', e => { if (x0 !== null) { drag -= (e.clientX - x0) * .008; x0 = e.clientX } }); addEventListener('pointerup', () => { x0 = null })
   const look = new THREE.Vector3(), menu = new Menu(ui, { swap, sound }), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; menu.view = v => { mode = v; if (v === 'garage' && !rooms.garage) loading ||= workshop().then(r => open('garage', r)).catch(e => { console.error(e); loading = null }) }
   renderer.setAnimationLoop(now => {
@@ -21,7 +21,7 @@ export async function showroom({ ui, sound }) {
     // In the fog the car turns on the spot; in the workshop the camera walks around it.
     const shop = room === rooms.garage, wide = camera.aspect > 1.2, fov = (shop ? 40 : 30) * (wide ? 1 : 1.55), rest = shop ? 0 : 2.2, R = shop ? 6.9 : 11.3; if (home === null) { home = angle = rest; wait = 0; drag = 0 } if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
     if (x0 !== null) wait = 0; else wait += dt; if (Math.abs(drag) > .001 || x0 !== null) home += drag * Math.min(1, dt * 8); else if (wait > 1 && !calm) home += dt * (shop ? Math.cos(wait * .12) * .02 : .04); drag *= Math.exp(-dt * 8); angle += (home - angle) * (1 - Math.exp(-dt * 6))
-    const span = 2 * Math.tan(fov * Math.PI / 360) * R, side = wide ? span * camera.aspect * (shop ? .1 : .2) : 0, yaw = shop ? angle : 0, s = Math.sin(yaw), c = Math.cos(yaw), y = span * (wide ? .25 : .06); camera.position.set(s * R - c * side, shop ? 1.4 : 1.15, c * R + s * side); look.set(-c * side, y, s * side); camera.lookAt(look); spin.value = shop ? .72 : angle; if (car) car.group.rotation.y = spin.value
+    const span = 2 * Math.tan(fov * Math.PI / 360) * R, side = wide ? span * camera.aspect * (shop ? .1 : .2) : 0, yaw = shop ? angle : 0, s = Math.sin(yaw), c = Math.cos(yaw), y = span * (wide ? .25 : .06); camera.position.set(s * R - c * side, shop ? 1.4 : 1.15, c * R + s * side); look.set(-c * side, y, s * side); camera.lookAt(look); spin.value = shop ? .72 : angle; if (car) car.group.rotation.y = spin.value; room.turn?.(spin.value)
     room.pipe.u.fade.value = fade; room.pipe.render()
   })
   window.game = { renderer, camera, rooms, get room() { return room }, get car() { return car }, menu }; window.ready = true

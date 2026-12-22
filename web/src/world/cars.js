@@ -57,10 +57,12 @@ function seat(body, root, low) {
 function dress(o, own, make, seen) {
   const src = o.material, n = src.name.replace(/\.\d+$/, ''); if (seen.has(n)) { o.material = seen.get(n); return } let m = src
   if (n === 'Paint') { m = make(o.matrixWorld.getMaxScaleOnAxis()); if (src.map) m.colorNode = vec4(m.colorNode.rgb.mul(texture(src.map).rgb), 1); m.normalMap = src.normalMap; m.normalScale = src.normalScale; m.side = src.side; own.paint = m }
-  else if (src.emissiveMap || n === 'TailBar') {
+  else if (src.emissiveMap || /^(TailBar|TailLight|HeadLight)$/.test(n)) {
     m = new THREE.MeshPhysicalNodeMaterial(); for (const k in src) if (!['uuid', 'type', 'id', 'version'].includes(k) && !k.startsWith('_') && typeof src[k] !== 'function' && !/^is[A-Z]/.test(k)) m[k] = src[k]
-    const tail = own.stop ||= uniform(1.6), beam = own.beam ||= uniform(1.6), e = src.emissiveMap ? texture(src.emissiveMap).rgb : vec3(1, .01, .008), red = src.emissiveMap ? smoothstep(.05, .3, e.r.sub(max(e.g, e.b))) : float(1); m.emissiveNode = e.mul(mix(beam, tail.mul(cells(positionGeometry.xy.mul(o.matrixWorld.getMaxScaleOnAxis()))), red))
+    const tail = own.stop ||= uniform(1.6), beam = own.beam ||= uniform(1.6), e = src.emissiveMap ? texture(src.emissiveMap).rgb : n === 'HeadLight' ? vec3(.9, .95, 1) : vec3(1, .016, .01), red = src.emissiveMap ? smoothstep(.05, .3, e.r.sub(max(e.g, e.b))) : float(n === 'HeadLight' ? 0 : 1); m.emissiveNode = e.mul(mix(beam, tail.mul(src.emissiveMap ? cells(positionGeometry.xy.mul(o.matrixWorld.getMaxScaleOnAxis())) : pow(saturate(dot(normalView, positionViewDirection)), 5).mul(2.4).add(.06)), red)); if (!src.emissiveMap && n !== 'HeadLight') { m.color.setRGB(.05, .001, .001); m.roughness = .12 }
   }
+  // Panel gaps lie right on the paint.
+  if (n === 'PanelGap') { m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4 }
   o.material = m; seen.set(n, m)
 }
 export const reflective = new Set()
