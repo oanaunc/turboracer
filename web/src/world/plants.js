@@ -50,7 +50,7 @@ export async function buildPlants(scene, ter, tier, blocked = () => false, seaso
       const nn = varying(normalize(rot(N.xyz))), ao = varying(N.w), v = varying(length(a.xz.sub(eye.xz))), fade = smoothstep(reach - 12, reach - 1, v)
       if (leaves) { const tx = texture(leaf, uv()); mat.maskNode = tx.a.greaterThan(.42).and(dither().greaterThan(fade)); const al = tx.rgb.mul(tint).mul(varying(b.y)); mat.colorNode = vec4(al.mul(ao.mul(.75).add(.32)), 1); mat.normalNode = transformNormalToView(nn); mat.emissiveNode = through(al, season === 'winter' ? .05 : .3).mul(ao); mat.roughnessNode = float(.72); mat.userData.snow = smoothstep(.3, .95, nn.y.add(ao.mul(.45)).sub(.2)).mul(.72); }
       else { mat.userData.snow = float(0); mat.maskNode = dither().greaterThan(fade); mat.colorNode = vec4(texture(bark, uv()).rgb.mul(ao.mul(.7).add(.3)).mul(.9), 1); mat.normalNode = transformNormalToView(nn) }
-      mat.userData.plant = true; const m = new THREE.Mesh(ig, mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.userData.instanced = true; group.add(m); return ig
+      mat.userData.plant = true; const m = new THREE.Mesh(ig, mat); m.frustumCulled = false; m.castShadow = !tier.small; m.receiveShadow = true; m.userData.instanced = true; group.add(m); return ig
     })
     near.push({ L, A, B, cap, reach, parts })
     // Eight-view photographic cards everywhere else.
@@ -58,8 +58,10 @@ export async function buildPlants(scene, ter, tier, blocked = () => false, seaso
     const FA = new Float32Array(L.length * 4), FB = new Float32Array(L.length * 4); L.forEach((e, i) => { FA.set(e.slice(0, 4), i * 4); FB.set([e[4], e[5], 0, 0], i * 4) }); q.setAttribute('ia', new THREE.InstancedBufferAttribute(FA, 4)); q.setAttribute('ib', new THREE.InstancedBufferAttribute(FB, 4))
     const a = attribute('ia', 'vec4'), b = attribute('ib', 'vec4'), P = positionGeometry, to = normalize(cameraPosition.xz.sub(a.xz)), right = vec3(to.y, 0, to.x.negate()), d = length(a.xz.sub(eye.xz)), vis = step(reach - 13, d), mat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: .85, side: THREE.DoubleSide })
     mat.positionNode = still(a.xyz.add(right.mul(P.x.mul(S)).mul(a.w).mul(vis)).add(vec3(0, P.y.mul(S).mul(a.w).mul(vis), 0)))
+    // Phones: every tree throws its shadow from this card, turned to the sun, instead of from all its leaves.
+    if (tier.small) mat.castShadowPositionNode = a.xyz.add(right.mul(P.x.mul(S)).mul(a.w)).add(vec3(0, P.y.mul(S).mul(a.w), 0))
     const view = atan(to.x, to.y).sub(b.x).div(Math.PI / 4).add(16), vv = varying(view), pc = varying(vec2(P.x.mul(.5).add(.5), P.y.mul(.5))), fr = fract(vv), cellI = mod(floor(vv).add(step(dither().mul(.5).add(.25), fr)), 8), cu = vec2(mod(cellI, 4), float(1).sub(floor(cellI.div(4)))), st = cu.add(vec2(pc.x, pc.y).mul(.992).add(.004)).div(vec2(4, 2)), tx = texture(far, st), fd = smoothstep(reach - 12, reach - 1, varying(d))
-    mat.maskNode = tx.a.greaterThan(.4).and(dither().lessThanEqual(fd)); const al = tx.rgb.mul(tint).mul(varying(b.y)), up = pc.y; mat.colorNode = vec4(al.mul(smoothstep(0, .55, up).mul(.5).add(.5)), 1); mat.emissiveNode = through(al, .2)
+    mat.maskNode = tx.a.greaterThan(.4).and(dither().lessThanEqual(fd)); if (tier.small) mat.maskShadowNode = tx.a.greaterThan(.4); const al = tx.rgb.mul(tint).mul(varying(b.y)), up = pc.y; mat.colorNode = vec4(al.mul(smoothstep(0, .55, up).mul(.5).add(.5)), 1); mat.emissiveNode = through(al, .2)
     const rr = varying(right), tt = varying(vec3(to.x, 0, to.y)), nx = pc.x.mul(2).sub(1); mat.normalNode = transformNormalToView(normalize(rr.mul(nx.mul(.9)).add(tt.mul(.55)).add(vec3(0, up.mul(.9).add(.15), 0))))
     mat.userData.plant = true; mat.userData.snow = smoothstep(.015, .11, tx.g.add(up.mul(.03))).mul(.6); const m = new THREE.Mesh(q, mat); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; group.add(m)
   }))

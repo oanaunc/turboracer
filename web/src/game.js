@@ -76,7 +76,9 @@ export async function play({ q, ui, sound, id }) {
     }
     if (Math.abs(camera.fov - lastFov) > 1.5) { lastFov = camera.fov; csm.updateFrustums() } void far; sky.dome.position.copy(camera.position); plants.update(camera.position); if (n2.frames % 8 === 0) hideSmall(camera, tier.small ? 150 : 420); falling?.update(camera.position, dt); chips.update(now / 1000, state !== 'replay', camera.position); city?.update?.(live)
     if (hud && state === 'race') { hud.update(camera, T); let near = null, l = 60; for (const c of race.cars) if (!c.player && !c.out && !c.wreck) { const k = Math.hypot(c.d.x - me.x, c.d.z - me.z); if (k < l) { l = k; near = c.d } } sound.update(me, race.me.wreck ? { gas: 0, brake: 0 } : inp, near, cond.rain, true) }
-    if (q.get('probe') !== '0' && (!probed || !tier.small || n2.frames % 4 === 0)) { look.set(me.x, me.y + 1.3, me.z); if (probe.update(look, !probed)) { if (!probed) setReflections(probe.texture()); probed = 1 } } V.pace(now); pipe.render(); if (first) { first = false; mark('first frame') } n2.frames++
+    if (q.get('probe') !== '0' && (!probed || !tier.small || n2.frames % 4 === 0)) { look.set(me.x, me.y + 1.3, me.z); if (probe.update(look, !probed)) { if (!probed) setReflections(probe.texture()); probed = 1 } } // Each shadow map is drawn at most once a frame, however many views use it; phones refresh the wide one every third frame.
+    csm.lights.forEach((l, i) => { l.shadow.autoUpdate = false; if (!i || !tier.small || n2.frames < 9 || n2.frames % 3 === i % 3) l.shadow.needsUpdate = true })
+    V.pace(now); pipe.render(); if (first) { first = false; mark('first frame') } n2.frames++
   }
   window.game = { marks, me, race, renderer, scene, camera, pipe, sky, track, ter, plants, car, n: n2, THREE, replay, fx, damage, events, V }; frame(performance.now()); renderer.setAnimationLoop(frame); window.ready = true; void press; void turn
 }
