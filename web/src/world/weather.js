@@ -10,7 +10,7 @@ export function bakeLights(ter, lights) {
   const H = new Uint16Array(d.length); for (let i = 0; i < d.length; i++) H[i] = THREE.DataUtils.toHalfFloat(d[i]); const t = new THREE.DataTexture(H, N, N, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { t, R }
 }
 // Rewrites the surface of every material once: snow on top faces, rain-darkened and glossy, lamp light added.
-export function weatherise(root, c, map, { car = false } = {}) {
+export function weatherise(root, c, map, { car = false, fill = null } = {}) {
   const nt = noiseTexture(), seen = new Set(), P = positionWorld
   // Scanned props arrive with plain materials; give them the node version so rain and snow reach them too.
   const swap = new Map(), node = m => { if (!m || m.isNodeMaterial || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m; if (!swap.has(m)) { const n = new THREE.MeshStandardNodeMaterial(); for (const k in m) if (k !== 'uuid' && k !== 'type' && typeof m[k] !== 'function' && !/^is[A-Z]/.test(k)) n[k] = m[k]; swap.set(m, n) } return swap.get(m) }
@@ -23,6 +23,8 @@ export function weatherise(root, c, map, { car = false } = {}) {
       if (c.cover && !car && !m.userData.dry) { const n = texture(nt, P.xz.mul(.07)).g, k = road ? m.userData.road(n) : (plant ? (m.userData.snow || float(0)) : smoothstep(.3, .62, up.add(n.sub(.5).mul(.5)))); col = mix(col, vec3(.74, .79, .87).mul(n.mul(.2).add(.86)), k.mul(c.cover)); rough = mix(rough, .82, k); touched = true }
       if (touched) { m.colorNode = vec4(col, base.a); m.roughnessNode = rough }
       if (map) { const L = texture(map.t, P.xz.div(map.R).mul(.5).add(.5)).level(0), h = max(P.y.sub(L.a), 0), k = smoothstep(13, 4, h).mul(car ? saturate(up).pow(1.5).mul(.2).add(.07) : up.mul(.45).add(.55).max(.12)), e = col.mul(L.rgb).mul(k); m.emissiveNode = m.emissiveNode ? vec3(m.emissiveNode).add(e) : vec3(m.emissive.r, m.emissive.g, m.emissive.b).mul(m.emissiveIntensity).add(e) }
+      // Air that glows around a car also lights it; fog is added after shading, so it is put back here.
+      if (fill) { const e = col.mul(fill).mul(up.mul(.35).add(.65)); m.emissiveNode = m.emissiveNode ? vec3(m.emissiveNode).add(e) : vec3(m.emissive.r, m.emissive.g, m.emissive.b).mul(m.emissiveIntensity).add(e) }
       m.needsUpdate = true
     }
   })
