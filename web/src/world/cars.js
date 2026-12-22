@@ -24,7 +24,9 @@ const FINISH = {
 export function paint(color, finish = 'metallic', scarred = false, flip, size = 1, weave = size) {
   const c = new THREE.Color(color), m = P(FINISH[finish] || FINISH.metallic), u = uniform(c), nt = noiseTexture(), face = saturate(dot(normalView, positionViewDirection))
   let tone = mix(u.mul(finish === 'candy' ? .3 : .55), u, pow(face, finish === 'candy' ? 1.3 : .8)); if (finish === 'pearl') tone = tone.mul(1.1)
-  if (finish === 'flip') tone = mix(uniform(new THREE.Color(flip || color)), u, smoothstep(.38, .9, face)).mul(1.15)
+  if (finish === 'flip') tone = mix(uniform(new THREE.Color(flip || color)), u, smoothstep(.1, .52, face)).mul(.82)
+  // Real lacquer never reaches pure screen colour: pull it a little toward its own grey and let the clear coat do the shining.
+  if (finish !== 'weave') tone = mix(vec3(dot(tone, vec3(.3, .55, .15))), tone, .78)
   // Woven carbon: a 2x2 twill in the car's own space, tinted by its colour.
   if (finish === 'weave') { const q = vec2(positionGeometry.x.add(positionGeometry.y), positionGeometry.z).mul(38 * weave), a = step(.5, fract(q.x.add(q.y.floor().mul(.25)))), b = step(.5, fract(q.y)); tone = u.mul(mix(float(.45), float(1.5), a.mul(b).add(a.oneMinus().mul(b.oneMinus())))) }
   m.colorNode = vec4(tone, 1)
@@ -32,7 +34,7 @@ export function paint(color, finish = 'metallic', scarred = false, flip, size = 
   if (scarred) { const k = attribute('scar', 'float'), g = positionGeometry.mul(size), q = vec2(g.x.mul(.8).add(g.z.mul(.6)).add(g.y.mul(.3)), g.y.mul(.95).add(g.x.mul(.3)).sub(g.z.mul(.35)))
     // Broad scuffs broken up by fine grain, both turned off the body's axes so no grid shows.
     const a = texture(nt, q.mul(vec2(.31, .83))).r, b = texture(nt, vec2(q.x.mul(.94).add(q.y.mul(.34)), q.y.mul(.94).sub(q.x.mul(.34))).mul(vec2(.9, 3.7))).g, w = smoothstep(.5, .66, a.mul(.55).add(b.mul(.45)).add(k.mul(.3)).sub(.19)).mul(smoothstep(.1, .45, k)); m.colorNode = vec4(mix(m.colorNode.rgb, vec3(.2, .2, .21), w), 1); m.roughnessNode = mix(float(m.roughness), .62, w); m.clearcoatNode = float(m.clearcoat).mul(w.oneMinus()) }
-  if (finish === 'pearl') { m.iridescence = .35; m.iridescenceIOR = 1.5; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 320 } m.userData.color = u; return m
+  if (finish === 'pearl') { m.iridescence = .35; m.iridescenceIOR = 1.5; m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 320 } m.envMapIntensity = finish === 'matte' ? 1 : 1.35; m.userData.color = u; return m
 }
 // Only lamps on the nose glow white; the same glass at the back is a reversing lamp.
 function lamp() { const m = P({ color: 0xbfc4cc, roughness: .1, clearcoat: 1 }), k = uniform(1.2), row = uniform(new THREE.Vector4(0, 0, 1, 0)); m.emissiveNode = vec3(.9, .95, 1).mul(k).mul(step(0, varying(dot(vec4(positionGeometry, 1), row)))); m.userData = { level: k, row }; return m }

@@ -39,7 +39,7 @@ export function createPipeline(renderer, scene, camera, cond = {}) {
       })
     }
     // Height-weighted haze with forward scattering toward the sun.
-    const wp = u.world.mul(vec4(view, 1)).xyz, dir = wp.sub(u.eye).div(dist.max(.001)), mid = max(wp.y.add(u.eye.y).mul(.5).sub(u.base), 0), od = dist.mul(u.density).mul(exp(mid.negate().div(u.height))), bank = texture(noiseTexture(), wp.xz.mul(.0035).add(time.mul(.002))).g.mul(1.5).add(.2), low = dist.min(900).mul(u.layer).mul(exp(max(min(wp.y, u.eye.y).add(max(wp.y.sub(u.eye.y), 0).mul(.3)).sub(u.base), 0).div(u.layerHeight).negate())).mul(bank), f = exp(od.add(low).negate()).oneMinus(), g = pow(saturate(dot(dir, u.sun)), 7), haze = mix(u.fog, u.glow.mul(length(u.fog)).mul(1.5), g.mul(.75))
+    const wp = u.world.mul(vec4(view, 1)).xyz, dir = wp.sub(u.eye).div(dist.max(.001)), mid = max(wp.y.add(u.eye.y).mul(.5).sub(u.base), 0), od = max(dist.sub(28), 0).mul(u.density).mul(exp(mid.negate().div(u.height))), bank = texture(noiseTexture(), wp.xz.mul(.0035).add(time.mul(.002))).g.mul(1.5).add(.2), low = max(dist.sub(14), 0).min(900).mul(u.layer).mul(exp(max(min(wp.y, u.eye.y).add(max(wp.y.sub(u.eye.y), 0).mul(.3)).sub(u.base), 0).div(u.layerHeight).negate())).mul(bank), f = exp(od.add(low).negate()).oneMinus(), g = pow(saturate(dot(dir, u.sun)), 7), haze = mix(u.fog, u.glow.mul(length(u.fog)).mul(1.5), g.mul(.75))
     return vec4(select(sky, c, mix(c, haze, f)), 1)
   })()
   const resolved = taau(rtt(lit, null, null, { resolutionScale: tier.scale, depthBuffer: false }), depth, vel, camera), tex = resolved.getTextureNode()
@@ -56,7 +56,7 @@ export function createPipeline(renderer, scene, camera, cond = {}) {
     const st = screenUV, q = st.sub(.5), r2 = dot(q, q), c = moved.rgb.toVar(); c.addAssign(glow.rgb)
     c.mulAssign(u.exposure).mulAssign(mix(1, .74, smoothstep(.12, .62, r2)))
     // Filmic curve per channel with a soft shoulder (Hable/ACES family), then a light grade.
-    const x = c.mul(.62), t = x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)).clamp(0, 1), l = luminance(t), g = mix(vec3(l), t, u.saturation).max(0), k = pow(g, vec3(1 / 2.2)), e = mix(k, k.mul(k).mul(k.mul(-2).add(3)), u.contrast.sub(1).mul(2)), w = e.mul(vec3(float(1).add(u.warmth), 1, float(1).sub(u.warmth)))
+    const x = max(c.mul(.64).sub(.0045), 0), t = x.mul(x.mul(2.51).add(.03)).div(x.mul(x.mul(2.43).add(.59)).add(.14)).clamp(0, 1), l = luminance(t), g = mix(vec3(l), t, u.saturation).max(0), k = pow(g, vec3(1 / 2.2)), e = mix(k, k.mul(k).mul(k.mul(-2).add(3)), u.contrast.sub(1).mul(2)), w = e.mul(vec3(float(1).add(u.warmth), 1, float(1).sub(u.warmth)))
     const grain = fract(interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(7.13)).mul(131))).add(.5)).sub(.5).mul(.016)
     return vec4(w.add(grain).mul(u.fade), 1)
   })()

@@ -29,18 +29,18 @@ export async function buildPlants(scene, ter, tier, blocked = () => false, seaso
   const lists = Object.fromEntries(kinds.map(k => [k, []])), pick = m => { let r = rnd(); for (const [k, w] of m) if ((r -= w) <= 0) return k; return m[0][0] }, city = t.district.key === 'city'
   const place = (k, x, z, s, sink = .08) => { const y = ter.height(x, z); if (ter.b.sea && y < 1.6) return; const e = 1.2, sl = Math.hypot(ter.height(x + e, z) - ter.height(x - e, z), ter.height(x, z + e) - ter.height(x, z - e)) / (2 * e); if (sl > .85) return; lists[k].push([x, y - sink * s, z, s, rnd() * 6.283, .86 + rnd() * .28]) }
   // Forest in noise-shaped stands, thicker beside the road so it encloses the drive.
-  const R = t.radius + 620, cell = 9.5, area = Math.ceil(R / cell)
+  const R = t.radius + 620, cell = city ? 9.5 : tier.small ? 9 : 7.8, area = Math.ceil(R / cell)
   for (let i = -area; i <= area; i++) for (let j = -area; j <= area; j++) {
     const x = (i + rnd() * .95) * cell, z = (j + rnd() * .95) * cell, r = Math.hypot(x, z); if (r > R) continue; t.nearest(x, z, 64, o); const d = o.d - t.half; if (d < (city ? 34 : 7.5) || blocked(x, z, d)) continue
-    const stand = fbm(x * .0075 + t.id * 3, z * .0075, 3), near = d < 60 ? .16 : 0, far = r > t.radius + 260 ? .55 : 1; if (rnd() > Math.min(1, Math.max(0, (stand + .16 + near) * 3.2)) * f.density * tier.trees * far * .8) { if (rnd() < .1 * f.density + .03) place(pick(f.bush), x, z, .7 + rnd() * .8); continue }
+    const stand = fbm(x * .0075 + t.id * 3, z * .0075, 3), near = d < 60 ? .24 : d < 200 ? .1 : 0, far = r > t.radius + 260 ? .55 : 1; if (rnd() > Math.min(1, Math.max(0, (stand + .16 + near) * 3.2)) * f.density * tier.trees * far * .8) { if (rnd() < .1 * f.density + .03) place(pick(f.bush), x, z, .7 + rnd() * .8); continue }
     place(pick(f.mix), x, z, .72 + rnd() ** 1.6 * .62)
   }
-  for (let k = 0; k < t.count; k += 3) for (const side of [-1, 1]) { if (rnd() < .3 * Math.min(1.2, f.density + .2) && !city) { const l = side * (t.half + 4.6 + rnd() * 5), p = t.point(k * t.step, l); if (!blocked(p.px, p.pz, Math.abs(l) - t.half)) place(pick(f.bush), p.px, p.pz, .5 + rnd() * .7) } }
+  for (let k = 0; k < t.count; k += tier.small ? 3 : 2) for (const side of [-1, 1]) { if (rnd() < .5 * Math.min(1.2, f.density + .2) && !city) { const l = side * (t.half + 4.2 + rnd() ** 1.4 * 11), p = t.point(k * t.step, l); if (!blocked(p.px, p.pz, Math.abs(l) - t.half)) place(pick(f.bush), p.px, p.pz, .5 + rnd() * .7) } }
   for (const [x, z, sc] of t.trees || []) { const y = ter.height(x, z); lists[f.mix[0][0]].push([x, y, z, sc, rnd() * 6.283, .86 + rnd() * .28]) }
   const near = [], stats = {}, leafTint = k => { const leafy = !/fir|bush/.test(k); return vec3(...(season === 'autumn' && leafy ? { broad: [2.5, .95, .3], oakA: [2.3, 1.25, .35], oakB: [2, .7, .3] }[k] : season === 'spring' && k === 'broad' ? [2.6, 1.55, 2.1] : season === 'spring' ? [1.1, 1.18, .8] : f.tint)) }
   await Promise.all(kinds.map(async k => {
     const L = lists[k], M = meta[k], tint = leafTint(k); stats[k] = L.length; if (!L.length) return
-    const [buf, leaf, far, bark] = await Promise.all([binary(`trees/${k}.bin`), load(`trees/${k}-leaf.webp`, { srgb: true, repeat: false }), load(`trees/${k}-far.webp`, { srgb: true, repeat: false }), load(`trees/${k}-bark.webp`, { srgb: true })]), bush = k.startsWith('bush'), reach = bush ? tier.near * .7 : tier.near, { g, w } = treeGeometry(M, buf), cap = Math.min(L.length, bush ? 260 : 150)
+    const [buf, leaf, far, bark] = await Promise.all([binary(`trees/${k}.bin`), load(`trees/${k}-leaf.webp`, { srgb: true, repeat: false }), load(`trees/${k}-far.webp`, { srgb: true, repeat: false }), load(`trees/${k}-bark.webp`, { srgb: true })]), bush = k.startsWith('bush'), reach = bush ? tier.near * .7 : tier.near, { g, w } = treeGeometry(M, buf), cap = Math.min(L.length, tier.small ? (bush ? 260 : 150) : bush ? 300 : 130)
     const A = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); A.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage)
     const parts = [[g, true], [w, false]].map(([geo, leaves]) => {
       const ig = new THREE.InstancedBufferGeometry(); ig.index = geo.index; for (const n in geo.attributes) ig.setAttribute(n, geo.attributes[n]); ig.setAttribute('ia', A); ig.setAttribute('ib', B); ig.instanceCount = 0; ig.boundingSphere = geo.boundingSphere
