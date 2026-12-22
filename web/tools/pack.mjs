@@ -101,7 +101,7 @@ if (only('skies')) {
   fs.writeFileSync(`${O}/skies/skies.json`, JSON.stringify(meta))
 }
 const gp = 'node_modules/.bin/gltfpack'
-const free = f => f.startsWith('type4') ? 'cars' : 'licensed'
+const free = f => /^(type4|dusk)/.test(f) ? 'cars' : 'licensed'
 if (only('cars')) { mk('licensed'); mk('cars'); const pick = args[1]; for (const f of fs.readdirSync(`${S}/cars`).filter(f => f.endsWith('.glb') && (!pick || f.startsWith(pick)))) { execFileSync(gp, ['-i', `${S}/cars/${f}`, '-o', `${O}/${free(f)}/${f}`, '-cc', '-kn', '-km', '-vp', '16', '-vn', '14', '-vtf']); console.log(f, fs.statSync(`${O}/${free(f)}/${f}`).size) } }
 if (only('props')) { mk('props'); for (const f of fs.readdirSync(`${S}/props`).filter(f => f.endsWith('.glb') && !f.startsWith('_'))) { const t = `${S}/props/_${f}`; execFileSync('node_modules/.bin/gltf-transform', ['optimize', `${S}/props/${f}`, `${O}/props/${f}`, '--texture-compress', 'webp', '--texture-size', '1024', '--compress', 'meshopt', '--simplify', 'false', '--flatten', 'true', '--join', 'true', '--palette', 'false']); console.log(f, fs.statSync(`${O}/props/${f}`).size) } }
 // ---- eroded mountain ranges --------------------------------------------------

@@ -25,7 +25,7 @@ export const cars = [{"id": 0, "name": "SOLSTICE", "line": "An elegant grand tou
   {"id": 2, "name": "VANTA", "line": "Born for the midnight run", "price": 1800, "speed": 61.0, "handling": 0.95, "color": "#7A2BFF", "design": "Curve", "kit": 0, "cls": "C", "finish": "flip", "flip": "#FF3E8A"},
   {"id": 3, "name": "AURORA", "line": "A beautiful kind of chaos", "price": 3000, "speed": 65.0, "handling": 1.1, "color": "#F0843A", "design": "Copper", "kit": 0, "cls": "C", "finish": "metallic", "safe": "Roadster"},
   {"id": 4, "name": "SPECTRE", "line": "Leave nothing but light", "price": 4500, "speed": 70.0, "handling": 1.05, "color": "#FF3FA4", "design": "Hyper", "kit": 0, "cls": "B", "finish": "flip", "flip": "#FF8A1E"},
-  {"id": 5, "name": "AFTERLIGHT", "line": "Tomorrow belongs to you", "price": 6500, "speed": 74.0, "handling": 1.25, "color": "#5A25F0", "design": "Type4", "kit": 0, "cls": "A", "finish": "flip", "flip": "#00D2B4"},
+  {"id": 5, "name": "AFTERLIGHT", "line": "Tomorrow belongs to you", "price": 6500, "speed": 74.0, "handling": 1.25, "color": "#7C1F58", "design": "Dusk", "kit": 0, "cls": "A", "finish": "flip", "flip": "#C2571F"},
   {"id": 6, "name": "RAVINE", "line": "A badlands brawler", "price": 1300, "speed": 58.0, "handling": 0.9, "color": "#6F7D45", "design": "RivalPickup", "kit": 1, "cls": "D", "finish": "matte"},
   {"id": 7, "name": "MERIDIAN GT-S", "line": "Clean lines, mid-engined", "price": 0, "speed": 54.0, "handling": 1.08, "color": "#1F4FC9", "design": "Type4", "kit": 0, "cls": "D", "finish": "metallic"},
   {"id": 8, "name": "KOMET R", "line": "White and cobalt, stripped for the track", "price": 3750, "speed": 67.0, "handling": 1.3, "color": "#EEF2F6", "design": "Retro", "kit": 0, "cls": "B", "finish": "pearl"},
