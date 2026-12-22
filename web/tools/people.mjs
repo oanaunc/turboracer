@@ -3,7 +3,7 @@ import { Track } from '../src/track.js'
 import { Race, FIELD } from '../src/race.js'
 import { ORDER } from '../src/prices.js'
 import { cars } from '../src/data.js'
-const [a = .86, b = 1.04, car = 7, stage = 0] = process.argv.slice(2).map(Number); FIELD.first = a; FIELD.last = b
+const [a = .9, b = 1.04, car = 7, stage = 0] = process.argv.slice(2).map(Number); FIELD.first = a; FIELD.last = b
 // corner = share of the grip they dare to use; nitro = how often they use it on straights; slip = seconds between mistakes (lifts and wanders off line for a second)
 const WHO = { beginner: { corner: .8, nitro: 0, slip: 9 }, average: { corner: .92, nitro: .5, slip: 22 }, good: { corner: 1, nitro: 1, slip: 1e9 } }, def = cars[car]
 for (const w in WHO) { const h = WHO[w], P = []; let B = 0; for (const id of ORDER) { let sum = []; for (const seed of [7, 19, 31]) { const t = new Track(id), up = { speed: def.speed + stage * 2, pull: 1 + stage * .045 }, foe = { speed: def.speed + stage, pull: 1 + stage * .0225 }, F = [{ ...def, ...up }, ...Array.from({ length: 7 }, (_, i) => ({ ...def, speed: foe.speed * (.96 + (i * 5 % 7) * .011), handling: def.handling * (.97 + (i * 3 % 5) * .015), pull: foe.pull }))], r = new Race(t, null, F, { mode: 'circuit', seed }); let q = seed * 991, R = () => (q = (q * 16807) % 2147483647) / 2147483647, next = h.slip * (.5 + R()), bad = 0, burn = 0; r.me.skill = h.corner ** 2; r.me.line = -1

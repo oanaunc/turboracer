@@ -10,7 +10,7 @@ export const NAMES = ['Mika', 'Sol', 'Juno', 'Dario', 'Wren', 'Kaito', 'Ines', '
 // How much a rival who is far ahead slows for corners, on top of easing off on the straights.
 const EASE = 1
 // Rivals grow with the player: gentle on the first track, at full pace on the last.
-export const FIELD = { first: .86, last: 1.04 }, field = id => FIELD.first + (FIELD.last - FIELD.first) * Math.max(0, ORDER.indexOf(id)) / (ORDER.length - 1)
+export const FIELD = { first: .9, last: 1.04 }, field = id => FIELD.first + (FIELD.last - FIELD.first) * Math.max(0, ORDER.indexOf(id)) / (ORDER.length - 1)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 export const WRECK_WALL = 15, WRECK_CAR = 15, LIFT = 2.8
 export class Race {
