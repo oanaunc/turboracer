@@ -29,7 +29,11 @@ export class Terrain {
   low(x, z) { const n = this.cn, u = Math.min(n - 1.001, Math.max(0, (x / this.cr + 1) / 2 * (n - 1))), v = Math.min(n - 1.001, Math.max(0, (z / this.cr + 1) / 2 * (n - 1))), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, c = this.coarse, k = j * n + i; return (c[k] * (1 - a) + c[k + 1] * a) * (1 - b) + (c[k + n] * (1 - a) + c[k + n + 1] * a) * b }
   natural(x, z) {
     const b = this.b, id = this.track.id * 13.7, f = b.freq; let y = this.low(x, z), h = fbm(x * f + id, z * f - id, 5) * b.hills * 1.5 + noise(x * .045, z * .045) * .5
-    if (b.mesa) { const m = fbm(x * .0042 + id, z * .0042, 3) * 1.6; h = h * .45 + sm(.12, .22, m) * 26 + sm(.42, .5, m) * 24 + sm(.12, .5, m) * 6 }
+    if (b.mesa) {
+      // Flat-topped buttes: broad shapes with a warped outline, side gullies, and hard rock ledges between softer slopes.
+      const wx = x + noise(x * .021 + id, z * .021) * 15 + noise(x * .058, z * .058 + id) * 5, wz = z + noise(x * .021, z * .021 - id) * 15 + noise(x * .058 + id, z * .058) * 5, m = fbm(wx * .0036 + id, wz * .0036, 2) * 1.6, gully = Math.abs(noise(wx * .034 + id, wz * .034)), wall = sm(.1, .24, m) * (1 - sm(.24, .3, m)) + sm(.33, .42, m) * (1 - sm(.42, .48, m))
+      let k = sm(.1, .24, m) * 27 + sm(.33, .42, m) * 23 - wall * gully * 9; const st = 7.5, q = k / st, e = q - Math.floor(q); k = k * .35 + (Math.floor(q) + sm(.05, .5, e)) * st * .65; h = h * .4 + k
+    }
     const r = Math.hypot(x, z), far = sm(this.track.radius + 40, this.track.radius + 240, r), p = far * b.peaks * this.sample(this.range.h, x, z); h *= 1 - far * .75
     y += h + p
     if (b.sea) { const s = x * this.seaDir[0] + z * this.seaDir[1] - this.seaAt + fbm(x * .008, z * .008, 3) * 46; y = y * (1 - sm(-10, 90, s)) + (-9) * sm(-10, 90, s) }
