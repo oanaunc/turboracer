@@ -10,7 +10,10 @@ const CODE = `registerProcessor('motor', class extends AudioWorkletProcessor {
       o[i] = Math.tanh((l[1] * (.5 + c.load * .32) + turbo + sq + l[4] * c.wind * .8) * c.gain * 1.6) * .75 + (l[5] - l[6]) * c.rain * .09
     } return true } })`
 export class Sound {
-  constructor(options) { Object.assign(this, { fx: {}, last: {}, vol: { engine: .8, effects: .9, music: .5, ...options } }) }
+  constructor(options) { Object.assign(this, { fx: {}, last: {}, vol: { engine: .8, effects: .9, music: .5, ...options } })
+    // Silence while the page is out of sight: another tab, a locked phone or another app.
+    document.addEventListener('visibilitychange', () => { const s = this.song; if (document.hidden) { this.rest = !!s && !s.paused; s?.pause(); this.ctx?.suspend() } else if (this.ctx) { this.ctx.resume(); if (this.rest) s.play().catch(() => {}) } })
+  }
   // Must be called from a tap or key press.
   async start(music) {
     if (this.ctx) { this.ctx.resume(); if (music) this.play(music); return } const x = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.out = x.createDynamicsCompressor(); this.out.threshold.value = -14; this.out.ratio.value = 5; this.out.connect(x.destination); if (music) this.play(music)

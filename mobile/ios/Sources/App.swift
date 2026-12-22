@@ -55,6 +55,10 @@ final class GameController: UIViewController, WKScriptMessageHandler, WKNavigati
         c.allowsInlineMediaPlayback = true
         c.mediaTypesRequiringUserActionForPlayback = []
         c.userContentController.add(self, name: "afterlight")
+        // Players of version 1 keep their progress: hand its save to the game, which moves it over once.
+        if let old = UserDefaults.standard.data(forKey: "afterlight.save.v1")?.base64EncodedString() {
+            c.userContentController.addUserScript(WKUserScript(source: "try{localStorage.setItem('afterlight.save.v1',atob('\(old)'))}catch{}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         web = WKWebView(frame: view.bounds, configuration: c)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.isOpaque = false

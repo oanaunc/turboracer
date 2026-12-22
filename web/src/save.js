@@ -1,9 +1,17 @@
-import { cars, STARTER } from './data.js'
+import { cars, circuits, STARTER } from './data.js'
 import { ORDER, TRACK_COINS, START, FINISH, STAR, CHIP, TAKEDOWN, SKILL_MAX, SKILL_PER, DAILY, TUNE_MIN, TUNE_PARTS, TUNE_SPEED, PAR, DRIFT_STARS } from './prices.js'
 export { DAILY }
 const KEY = 'afterlight.save', first = { credits: START, owned: [STARTER], open: [0], car: STARTER, track: 0, mode: 'circuit', paint: {}, best: {}, stars: {}, tune: {}, chips: {}, races: 0, wins: 0, xp: 0, daily: '', engine: .8, effects: .9, music: .5, units: 'km/h', opened: 0 }
-// The opening scene is for people who have never played.
-let data; try { const old = localStorage.getItem(KEY); data = { ...first, opened: old ? 2 : 0, ...JSON.parse(old || '{}') } } catch { data = { ...first } }
+// Version 1 of the phone apps kept its progress under another name. Coins, cars, upgrades, stars, notebook chips and opened tracks move over; lap times don't, because the tracks are new.
+export function carry(v) {
+  if (!v || typeof v !== 'object') return {}; const N = (n, max = 1e9) => Number.isFinite(n) && n > 0 ? Math.min(max, Math.floor(n)) : 0, map = (o, max, key) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).map(([k, n]) => [key(+k), N(n, max)]).filter(([k, n]) => k != null && n))
+  const owned = (Array.isArray(v.owned) ? v.owned : []).filter(i => Number.isInteger(i) && i >= 0 && i < 12), stars = map(v.medals, 3, k => k >= 0 && k < 60 ? Math.floor(k / 3) + '.' + ['circuit', 'sprint', 'drift'][k % 3] : k >= 1000 && k < 1020 ? k - 1000 + '.' + ['elimination', 'knockdown', 'duel'][(k - 1000) % 3] : null)
+  // A region was open once the one before it held five stars.
+  const area = id => circuits[id].district, held = r => Object.entries(stars).reduce((n, [k, s]) => n + (area(parseInt(k)) === r ? s : 0), 0); let top = 0; while (top < 3 && held(top) >= 5) top++
+  return { credits: START + N(v.credits) + (owned.includes(STARTER) ? 2400 : 0), owned: [...new Set([STARTER, 0, ...owned])], car: owned.includes(v.selectedCar) ? v.selectedCar : STARTER, tune: map(v.upgrades, 4, k => k < 12 ? k : null), stars, open: ORDER.filter(id => area(id) <= top), chips: map(v.memorySparks, 12, k => k < 20 ? k : null), races: N(v.races), wins: N(v.wins), xp: N(v.xp), daily: typeof v.dailyRewardStamp === 'string' ? v.dailyRewardStamp : '', ...v.music === false && { music: 0 }, ...v.sounds === false && { engine: 0, effects: 0 } }
+}
+// The opening scene is for people who have not seen this version yet.
+let data; try { const old = localStorage.getItem(KEY); data = { ...first, ...old ? { opened: 2, ...JSON.parse(old) } : carry(JSON.parse(localStorage.getItem(KEY + '.v1') || 'null')) } } catch { data = { ...first } }
 // Players from before the Meridian was the free car get it too, and keep what they own.
 if (!data.owned.includes(STARTER)) { data.owned = [STARTER, ...data.owned]; if (data.car === 0) data.car = STARTER }
 if (!cars[data.car]) data.car = STARTER
