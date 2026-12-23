@@ -53,7 +53,7 @@ The following paths are relative to the project root and ignored by Git. The IPA
 
 | File | SHA-256 |
 | --- | --- |
-| `build/publish/signed24/Afterlight.ipa` | `18a46d6b0d99a5127a180eb676624e21d05c6a5f5397633d98854505d87f5b2f` |
-| `build/publish/Afterlight-2.0.0-4.aab` | `43b14bc4bc9745dff48e29e47e4ad4df880360788da637e11b70f56598efff2d` |
+| `build/published-2.0.0/signed24/Afterlight.ipa` | `18a46d6b0d99a5127a180eb676624e21d05c6a5f5397633d98854505d87f5b2f` |
+| `build/published-2.0.0/Afterlight-2.0.0-4.aab` | `43b14bc4bc9745dff48e29e47e4ad4df880360788da637e11b70f56598efff2d` |
 
 The temporary Apple API key was revoked. Temporary Play access and the Google service account key were removed, the temporary cloud project was shut down and both local temporary keys were deleted. The app signing credentials remain in place.
