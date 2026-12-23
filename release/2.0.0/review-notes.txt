@@ -1,0 +1,16 @@
+Afterlight: Racing Festival 2.0.0
+
+We rebuilt the game following the October review under 4.3 and 4.2.6. Please compare this version with 1.0.0 (21). The attached video shows the new opening, garage, event selection, story and driving. Later events and cars are shown using a prepared demonstration save.
+
+On first launch, take a rolling start in Neon Harbor. The borrowed Afterlight holds the road until you steer. Use the left arrows and hold the lightning bolt for nitro. Finish to receive 300 coins and the Meridian GT-S. Choose Race Palm Coast, or Main menu to explore. For regular races hold the up arrow on the right for gas. The other right-hand controls are brake, drift and nitro.
+
+The previous district star gates have been replaced by a route-by-route economy. Earnings can open a road, buy a car or pay for one of four tuning stages. Events lets you choose a race format or practise in Free Drive. Rivals get faster along the route sequence. Garage lets you inspect, paint and tune the cars. Story tracks four drivers and the notebook pages recovered by collecting chips. Daily offers a rotating drift challenge.
+
+This version replaces the prior SceneKit implementation. The iOS app runs a locally bundled 3D game in WKWebView with native file handling, haptics and on-device saves. It does not load a remote game or include the historical Turbo Racer Unity export. The driving simulation, course layouts, notebook progression and interface are developed for Afterlight. Some vehicle and scenery assets are licensed. Please see Settings for credits.
+
+StoreKit testing in build 24
+After the opening drive, go to Main menu. In Events select Neon Harbor, the first locked track, and tap the price beside the coin option. Each successive track becomes available for purchase when the preceding tracks are open. In Garage select the free Meridian GT-S and tap All stages to unlock its four tuning stages. The other cars can be earned with coins. Tuning is offered only on owned cars with stages left. Confirm with Buy to reach the system payment sheet. Settings > Restore purchases checks ownership. All 19 tracks and 12 tuning packages are optional, non-consumable and also earnable through play.
+
+The walkthrough combines footage from the 2.0 game and simulator with offer screens showing the US test price. The purchase and restore screens appear at 0:30. It does not show a live transaction.
+
+No game account, ads or special reviewer credentials are required. The game supports iPhone and iPad in landscape on iOS 26 or later.

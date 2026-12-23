@@ -1,0 +1,480 @@
+{
+  "identifier": "D772399D-21BF-4DEA-8B27-262652326C68",
+  "products": [
+    {
+      "productID": "com.oanarinaldi.afterlight.track.1",
+      "referenceName": "Neon Harbor Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1001",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Neon Harbor Track",
+          "description": "Permanently unlock Neon Harbor in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.2",
+      "referenceName": "Ember Canyon Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1002",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Ember Canyon Track",
+          "description": "Permanently unlock Ember Canyon in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.3",
+      "referenceName": "Cloudline Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1003",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Cloudline Track",
+          "description": "Permanently unlock Cloudline in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.4",
+      "referenceName": "Azure Run Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1004",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Azure Run Track",
+          "description": "Permanently unlock Azure Run in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.5",
+      "referenceName": "Marina Loop Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1005",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Marina Loop Track",
+          "description": "Permanently unlock Marina Loop in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.6",
+      "referenceName": "Riviera GP Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1006",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Riviera GP Track",
+          "description": "Permanently unlock Riviera GP in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.7",
+      "referenceName": "Sunset Point Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1007",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Sunset Point Track",
+          "description": "Permanently unlock Sunset Point in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.8",
+      "referenceName": "Docklands Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1008",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Docklands Track",
+          "description": "Permanently unlock Docklands in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.9",
+      "referenceName": "Old Quarter Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1009",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Old Quarter Track",
+          "description": "Permanently unlock Old Quarter in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.10",
+      "referenceName": "Metropolis Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1010",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Metropolis Track",
+          "description": "Permanently unlock Metropolis in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.11",
+      "referenceName": "Nightshift Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1011",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Nightshift Track",
+          "description": "Permanently unlock Nightshift in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.12",
+      "referenceName": "Redline Mesa Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1012",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Redline Mesa Track",
+          "description": "Permanently unlock Redline Mesa in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.13",
+      "referenceName": "Devil's Elbow Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1013",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Devil's Elbow Track",
+          "description": "Permanently unlock Devil's Elbow in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.14",
+      "referenceName": "Dust Trail Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1014",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Dust Trail Track",
+          "description": "Permanently unlock Dust Trail in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.15",
+      "referenceName": "Copper Ridge Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1015",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Copper Ridge Track",
+          "description": "Permanently unlock Copper Ridge in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.16",
+      "referenceName": "Sky Express Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1016",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Sky Express Track",
+          "description": "Permanently unlock Sky Express in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.17",
+      "referenceName": "Alpine Switch Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1017",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Alpine Switch Track",
+          "description": "Permanently unlock Alpine Switch in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.18",
+      "referenceName": "Summit Tour Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1018",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Summit Tour Track",
+          "description": "Permanently unlock Summit Tour in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.track.19",
+      "referenceName": "Last Light Track",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1019",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Last Light Track",
+          "description": "Permanently unlock Last Light in Events."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.0",
+      "referenceName": "Solstice Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1100",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Solstice Full Tuning",
+          "description": "Unlock all four tuning stages for your Solstice."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.1",
+      "referenceName": "Komet Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1101",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Komet Full Tuning",
+          "description": "Unlock all four tuning stages for your Komet."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.2",
+      "referenceName": "Vanta Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1102",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Vanta Full Tuning",
+          "description": "Unlock all four tuning stages for your Vanta."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.3",
+      "referenceName": "Aurora Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1103",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Aurora Full Tuning",
+          "description": "Unlock all four tuning stages for your Aurora."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.4",
+      "referenceName": "Spectre Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1104",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Spectre Full Tuning",
+          "description": "Unlock all four tuning stages for your Spectre."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.5",
+      "referenceName": "Afterlight Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1105",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Afterlight Full Tuning",
+          "description": "Unlock all four tuning stages for your Afterlight."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.6",
+      "referenceName": "Ravine Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1106",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Ravine Full Tuning",
+          "description": "Unlock all four tuning stages for your Ravine."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.7",
+      "referenceName": "Meridian GT-S Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1107",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Meridian GT-S Full Tuning",
+          "description": "Unlock all four tuning stages for your Meridian GT-S."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.8",
+      "referenceName": "Komet R Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1108",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Komet R Full Tuning",
+          "description": "Unlock all four tuning stages for your Komet R."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.9",
+      "referenceName": "Vanta Noctis Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1109",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Vanta Noctis Full Tuning",
+          "description": "Unlock all four tuning stages for your Vanta Noctis."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.10",
+      "referenceName": "Aurora Speedster Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1110",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Aurora Speedster Full Tuning",
+          "description": "Unlock all four tuning stages for Aurora Speedster."
+        }
+      ]
+    },
+    {
+      "productID": "com.oanarinaldi.afterlight.tune.11",
+      "referenceName": "Spectre GT3 Full Tuning",
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "1111",
+      "type": "NonConsumable",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Spectre GT3 Full Tuning",
+          "description": "Unlock all four tuning stages for your Spectre GT3."
+        }
+      ]
+    }
+  ],
+  "nonRenewingSubscriptions": [],
+  "subscriptionGroups": [],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

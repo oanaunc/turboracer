@@ -1,0 +1,229 @@
+{
+  "submission": "8098d629-4b29-4ec0-8400-7f0825f14371",
+  "appId": "6818519420",
+  "build": "24",
+  "version": "2.0.0",
+  "release": "AFTER_APPROVAL",
+  "submitted": "2026-12-22T19:03:46.711Z",
+  "status": "WAITING_FOR_REVIEW",
+  "items": 32,
+  "products": [
+    {
+      "sku": "com.oanarinaldi.afterlight.track.1",
+      "appleId": "6850824828",
+      "name": "Neon Harbor Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.10",
+      "appleId": "6850825058",
+      "name": "Metropolis Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.11",
+      "appleId": "6850824881",
+      "name": "Nightshift Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.12",
+      "appleId": "6850825128",
+      "name": "Redline Mesa Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.13",
+      "appleId": "6850825196",
+      "name": "Devil's Elbow Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.14",
+      "appleId": "6850825227",
+      "name": "Dust Trail Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.15",
+      "appleId": "6850825163",
+      "name": "Copper Ridge Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.16",
+      "appleId": "6850825202",
+      "name": "Sky Express Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.17",
+      "appleId": "6850825203",
+      "name": "Alpine Switch Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.18",
+      "appleId": "6850825031",
+      "name": "Summit Tour Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.19",
+      "appleId": "6850825230",
+      "name": "Last Light Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.2",
+      "appleId": "6850824939",
+      "name": "Ember Canyon Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.3",
+      "appleId": "6850824938",
+      "name": "Cloudline Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.4",
+      "appleId": "6850824965",
+      "name": "Azure Run Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.5",
+      "appleId": "6850824937",
+      "name": "Marina Loop Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.6",
+      "appleId": "6850824966",
+      "name": "Riviera GP Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.7",
+      "appleId": "6850824823",
+      "name": "Sunset Point Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.8",
+      "appleId": "6850825057",
+      "name": "Docklands Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.track.9",
+      "appleId": "6850824880",
+      "name": "Old Quarter Track",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.0",
+      "appleId": "6850825380",
+      "name": "Solstice Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.1",
+      "appleId": "6850825287",
+      "name": "Komet Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.10",
+      "appleId": "6850825418",
+      "name": "Aurora Speedster Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.11",
+      "appleId": "6850825328",
+      "name": "Spectre GT3 Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.2",
+      "appleId": "6850825350",
+      "name": "Vanta Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.3",
+      "appleId": "6850825120",
+      "name": "Aurora Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.4",
+      "appleId": "6850825121",
+      "name": "Spectre Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.5",
+      "appleId": "6850825355",
+      "name": "Afterlight Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.6",
+      "appleId": "6850825389",
+      "name": "Ravine Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.7",
+      "appleId": "6850825391",
+      "name": "Meridian GT-S Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.8",
+      "appleId": "6850825324",
+      "name": "Komet R Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    },
+    {
+      "sku": "com.oanarinaldi.afterlight.tune.9",
+      "appleId": "6850825500",
+      "name": "Vanta Noctis Full Tuning",
+      "priceUSD": "0.99",
+      "status": "WAITING_FOR_REVIEW"
+    }
+  ]
+}
